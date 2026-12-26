@@ -6,6 +6,7 @@
 - `server/api.mjs`：登录、项目、页面、画布、分享和工作流接口。
 - `server/sqlite.mjs`、`server/store.mjs`：团队 SQLite 与页面版本数据。
 - `server/product-workflow-binding.mjs`：生成本机 Agent Skill 的团队/项目绑定并安装 Skill。
+- `server/update.mjs`：Gitee 仓库版本更新检查。
 - `web/src/`：Vue 页面、组件、API 客户端与样式。
 - `web/dist/`：由 `npm run build` 生成，打包时纳入应用。
 
