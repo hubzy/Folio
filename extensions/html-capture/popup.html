@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>采集网页 HTML</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>采集网页 HTML</h1>
+      <p>复制后到 AssetHub 画布按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴</p>
+    </header>
+
+    <div class="actions">
+      <button id="copyFull" type="button" class="primary">复制整页 HTML</button>
+      <button id="copySelection" type="button" class="secondary">拾取页面区块</button>
+    </div>
+
+    <div class="actions info-actions">
+      <button id="copyInfo" type="button" class="primary">复制完整网页信息 JSON</button>
+      <button id="copyInfoMd" type="button" class="secondary">复制字段清单 Markdown</button>
+    </div>
+
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="note">字段提取：从渲染后的 DOM 抽取标题大纲、表单字段（标签/name/id/类型/选项/必填/当前值）、表格、按钮、链接、图片和正文节选，粘贴给 AI 即可分析。<br>拾取页面区块：点按钮后把鼠标移到网页上，会自动框出 DOM 区块；滚轮/Tab 切换内外层，单击选中（蓝色标注），再点「复制选中区域」或「复制字段 JSON」。<br>采集会移除 script、把相对资源地址补成绝对地址；外链样式表仍从原站加载。</p>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

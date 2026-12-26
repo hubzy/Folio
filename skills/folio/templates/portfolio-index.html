@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>产品项目空间</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#202733;font:15px/1.5 system-ui,sans-serif}
+  main{max-width:1080px;margin:42px auto;padding:0 20px}header,.project{background:#fff;border:1px solid #d8dee6;border-radius:12px;padding:22px}
+  header{margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+  .project h2{margin:0 0 7px}.meta{color:#596579}.status{display:inline-block;background:#edf2f8;border-radius:20px;padding:4px 10px;font-size:13px}
+  a{color:#2457a7}footer{margin:24px 0;color:#667085;font-size:13px}
+</style>
+<main>
+  <header><h1>产品项目空间</h1><p>项目集合入口。每张卡片进入对应项目的需求与原型预览页。</p></header>
+  <section class="grid" aria-label="项目列表">
+    <!-- 每新增项目复制一张卡片；卡片链接到项目自己的 index.html。 -->
+    <article class="project">
+      <h2><a href="projects/PROJECT_SLUG/index.html">项目名称</a></h2>
+      <p class="meta">项目目标或一句话说明</p>
+      <p><span class="status">当前阶段</span></p>
+      <p class="meta">最近更新：YYYY-MM-DD</p>
+      <a href="projects/PROJECT_SLUG/index.html">打开项目成果 →</a>
+    </article>
+  </section>
+  <footer>项目状态和产物入口由 Agent 在每次项目变更后同步更新。</footer>
+</main>
+</html>

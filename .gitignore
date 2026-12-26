@@ -1,0 +1,12 @@
+node_modules/
+dist/
+data/
+build/
+
+
+
+# 临时产物
+.screenshots/
+
+# macOS 目录元数据
+.DS_Store

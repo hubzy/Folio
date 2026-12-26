@@ -1,0 +1,95 @@
+:root {
+  color-scheme: light;
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  width: 320px;
+  background: #ffffff;
+  color: #1d2733;
+  font-size: 13px;
+}
+
+.wrap { padding: 16px; }
+
+header h1 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+header p {
+  margin: 0 0 14px;
+  color: #6b7684;
+  line-height: 1.5;
+}
+
+kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid #d5dbe3;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #f7f9fb;
+  font: inherit;
+  font-size: 12px;
+  line-height: 19px;
+}
+
+.actions { display: grid; gap: 8px; }
+
+.info-actions {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eef1f5;
+}
+
+button {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled { cursor: default; opacity: 0.6; }
+
+.primary {
+  border: 0;
+  background: #2f6fed;
+  color: #fff;
+}
+
+.primary:hover:not(:disabled) { background: #245dd6; }
+
+.secondary {
+  border: 1px solid #c9d6ea;
+  background: #f4f8ff;
+  color: #245dd6;
+}
+
+.secondary:hover:not(:disabled) { background: #e8f0ff; }
+
+#status {
+  min-height: 18px;
+  margin: 10px 0 0;
+  color: #6b7684;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+#status.ok { color: #16794c; }
+#status.err { color: #c62828; }
+
+.note {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #eef1f5;
+  color: #8994a2;
+  font-size: 11px;
+  line-height: 1.6;
+}

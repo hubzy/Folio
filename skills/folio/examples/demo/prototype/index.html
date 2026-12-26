@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>预约进度 · 原型草稿</title>
+<style>
+  :root { font: 16px/1.5 system-ui, sans-serif; color: #202124; background: #f3f4f6; }
+  body { max-width: 760px; margin: 32px auto; padding: 0 18px; }
+  header, main, .panel { background: white; border: 1px solid #c9cdd2; padding: 18px; margin-bottom: 14px; }
+  nav { display:flex; gap:10px; margin:14px 0; }
+  button, a { font: inherit; padding: 8px 12px; cursor:pointer; }
+  .wire { border: 1px dashed #8b9097; padding: 14px; margin: 10px 0; }
+  .muted { color:#5f6368; }
+  [hidden] { display:none !important; }
+</style>
+<body>
+<header><strong>原型草稿</strong> · REQ-001</header>
+<main>
+  <h1>我的预约</h1>
+  <section class="wire">
+    <strong>预约 #A-2048</strong><br>
+    <span>上门服务 · 6月18日</span><br>
+    <span>当前状态：处理中</span>
+    <button id="open">查看进度</button>
+  </section>
+  <section id="detail" class="wire" hidden>
+    <button id="back">← 返回预约</button>
+    <h2>预约进度</h2>
+    <p><strong>处理中</strong> · 最近更新：今天 10:30</p>
+    <ol>
+      <li>已提交 <span class="muted">昨天 16:20</span></li>
+      <li>处理中 <span class="muted">今天 10:30</span></li>
+      <li>等待服务完成</li>
+    </ol>
+    <p>我们正在安排服务，完成后会更新进度。</p>
+    <nav><button id="need-help">需要帮助</button><button id="request-info">补充信息（示例）</button></nav>
+    <p id="message" class="muted" aria-live="polite"></p>
+  </section>
+</main>
+<script>
+  const detail = document.querySelector('#detail');
+  document.querySelector('#open').onclick = () => { detail.hidden = false; };
+  document.querySelector('#back').onclick = () => { detail.hidden = true; };
+  document.querySelector('#need-help').onclick = () => { document.querySelector('#message').textContent = '帮助入口待业务确认'; };
+  document.querySelector('#request-info').onclick = () => { document.querySelector('#message').textContent = '补充信息流程待业务确认'; };
+</script>
+</body>
+</html>

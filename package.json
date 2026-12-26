@@ -1,0 +1,36 @@
+{
+  "name": "folio-workbench",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Folio: manage product projects, requirements, and prototypes",
+  "scripts": {
+    "dev": "vite --config web/vite.config.ts",
+    "dev:api": "node --watch server.mjs --port 5288 --dev",
+    "build": "vite build --config web/vite.config.ts",
+    "typecheck": "vue-tsc --noEmit -p web/tsconfig.json",
+    "package:mac": "zsh scripts/package-macos.sh",
+    "package:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows.ps1",
+    "test": "vitest run --config web/vite.config.ts",
+    "start": "node server.mjs --port 5288",
+    "test:security": "node --test test/security-authz.test.mjs"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.0",
+    "marked": "^18.3.0",
+    "pinia": "^2.3.1",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.9",
+    "vue-tsc": "^2.2.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

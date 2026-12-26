@@ -1,0 +1,6 @@
+interface:
+  display_name: "Folio"
+  short_description: "把产品想法拆成可评审需求，并逐步产出可追踪原型。"
+  default_prompt: "Use $folio to analyze this product request, clarify key questions, and create a reviewable requirement draft."
+policy:
+  allow_implicit_invocation: true

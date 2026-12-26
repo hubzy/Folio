@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import AppShell from '@/layouts/AppShell.vue'
+import ToastHost from '@/components/base/ToastHost.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
+
+const route = useRoute()
+const bare = computed(() => route.meta.bare === true)
+
+/** 禁用浏览器页面缩放：Ctrl/⌘ + 滚轮、触控板捏合 */
+function onGlobalWheel(event: WheelEvent) {
+  if (!event.ctrlKey && !event.metaKey) return
+  event.preventDefault()
+}
+
+/** 禁用浏览器页面缩放：Ctrl/⌘ + / - / 0 */
+function onGlobalKeydown(event: KeyboardEvent) {
+  if ((!event.ctrlKey && !event.metaKey) || event.altKey) return
+  const key = event.key
+  if (key === '+' || key === '=' || key === '-' || key === '_' || key === '0') {
+    event.preventDefault()
+  }
+}
+
+onMounted(() => {
+  // 必须显式 passive:false，否则浏览器会把 wheel 当作被动监听而忽略 preventDefault
+  window.addEventListener('wheel', onGlobalWheel, { passive: false })
+  window.addEventListener('keydown', onGlobalKeydown, true)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('wheel', onGlobalWheel)
+  window.removeEventListener('keydown', onGlobalKeydown, true)
+})
+</script>
+
+<template>
+  <RouterView v-if="bare" />
+  <AppShell v-else>
+    <RouterView />
+  </AppShell>
+  <ToastHost />
+  <ConfirmDialog />
+</template>

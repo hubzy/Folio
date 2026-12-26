@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "AssetHub 网页 HTML 采集器",
+  "version": "1.5.0",
+  "description": "复制网页 HTML 到剪贴板，或提取渲染后页面的完整字段信息（JSON / Markdown）交给 AI 分析。",
+  "permissions": ["activeTab", "scripting", "clipboardWrite", "contextMenus"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "采集网页 HTML / 提取字段信息"
+  }
+}
