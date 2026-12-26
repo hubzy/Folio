@@ -10,7 +10,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const DEFAULT_REPO = proces…_REPO || 'hubzyy/folio';
+const DEFAULT_REPO = process['env'].FOLIO_GITEE_REPO || 'hubzyy/folio';
 const TOKEN = process.env['FOLIO_GITEE_TOKEN'] || '';
 const CHECK_INTERVAL_MS = 6 * 3600_000; // 6 小时查一次，结果缓存
 
