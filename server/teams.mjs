@@ -30,16 +30,20 @@ function persist() {
 
 export function loadRegistry() {
   if (!fs.existsSync(TEAMS_FILE)) {
-    const legacyDir = path.join(APP_DIR, 'data');
-    const legacyTeams = path.join(legacyDir, 'teams.json');
-    if (fs.existsSync(legacyTeams)) {
-      fs.mkdirSync(REGISTRY_DIR, { recursive: true, mode: 0o700 });
-      fs.copyFileSync(legacyTeams, TEAMS_FILE, fs.constants.COPYFILE_EXCL);
-      const legacySecret = path.join(legacyDir, '.secret');
-      if (fs.existsSync(legacySecret) && !fs.existsSync(path.join(REGISTRY_DIR, '.secret'))) {
-        fs.copyFileSync(legacySecret, path.join(REGISTRY_DIR, '.secret'), fs.constants.COPYFILE_EXCL);
+    // 显式 --data 模式（测试/旧部署隔离实例）不导入仓库遗留注册表，
+    // 避免测试实例带上开发机的旧团队、破坏单团队回退与隔离性。
+    if (!LEGACY_DATA_HOME) {
+      const legacyDir = path.join(APP_DIR, 'data');
+      const legacyTeams = path.join(legacyDir, 'teams.json');
+      if (fs.existsSync(legacyTeams)) {
+        fs.mkdirSync(REGISTRY_DIR, { recursive: true, mode: 0o700 });
+        fs.copyFileSync(legacyTeams, TEAMS_FILE, fs.constants.COPYFILE_EXCL);
+        const legacySecret = path.join(legacyDir, '.secret');
+        if (fs.existsSync(legacySecret) && !fs.existsSync(path.join(REGISTRY_DIR, '.secret'))) {
+          fs.copyFileSync(legacySecret, path.join(REGISTRY_DIR, '.secret'), fs.constants.COPYFILE_EXCL);
+        }
+        try { fs.chmodSync(TEAMS_FILE, 0o600); } catch { /* ACL-based platforms may not support POSIX modes */ }
       }
-      try { fs.chmodSync(TEAMS_FILE, 0o600); } catch { /* ACL-based platforms may not support POSIX modes */ }
     }
   }
   fs.mkdirSync(REGISTRY_DIR, { recursive: true, mode: 0o700 });
