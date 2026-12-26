@@ -15,3 +15,8 @@ build/
 .alma-snapshots/
 *.sqlite
 *.log
+
+# ExFAT AppleDouble metadata + build leftovers
+._*
+.DS_Store
+web/dist/
