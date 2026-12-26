@@ -1,6 +1,6 @@
 ---
 name: folio
-description: Turn product ideas, feedback, documents, or change requests into reviewed requirements and interactive prototypes. Use when a user invokes Folio or asks to analyze, break down, prototype, or iterate on a product change.
+description: Turn product ideas, feedback, documents, or change requests into reviewed requirements and working, production-quality HTML pages. Use when a user invokes Folio or asks to analyze, break down, prototype, or iterate on a product change.
 ---
 
 # Folio
@@ -19,7 +19,7 @@ Use this workflow when the user invokes `folio` or asks for product requirement 
 
 - New idea or raw feedback: clarify the problem and create a requirement draft.
 - Existing requirement: analyze gaps, contradictions, scope, rules, flows, and acceptance criteria; propose a decomposition.
-- Requirement ready for design: create an interactive prototype that covers the agreed flow, states, and page structure. Use supplied visual references or project design constraints; if none exist, propose a visual direction and label it as a proposal.
+- Requirement ready for design: build working pages directly — real layout, real styling, real interactions, representative data. Do NOT force a low-fidelity wireframe phase; the user wants usable pages, not placeholders. Use supplied visual references or project design constraints; if none exist, choose a clean visual direction and label it as a proposal.
 - Prototype review or change request: update the same prototype in response to confirmed feedback, preserving prior versions when needed.
 - Review feedback or change request: assess affected requirements and pages, then update the relevant artifacts while preserving history.
 
@@ -51,7 +51,7 @@ Use stable IDs such as `REQ-001` and `PAGE-001`. Link pages and interactions to 
 
 Create one reviewable prototype for the requirement. Include page structure, navigation, key states, actions, and representative copy. Make it clickable and runnable in a browser where practical. Apply known product styling and references; when those are missing, state the visual assumptions and keep the prototype easy to revise. Review it against requirements and responsive behavior, then iterate from feedback.
 
-Prototype interactions should be self-contained and use local browser state. Do not call Folio platform APIs or rely on the user's login session from inside a preview iframe. Only connect to a real service when the user explicitly asks and that service contract is part of the task.
+Pages should be as functional as the task allows: working navigation, forms with validation, stateful UI, responsive layout — pages that could realistically become the real product. Interactions stay self-contained with local browser state (no backend needed for preview). Do not call Folio platform APIs or rely on the user's login session from inside a preview iframe. Only connect to a real service when the user explicitly asks and that service contract is part of the task.
 
 ## Project portfolio and preview hubs
 
@@ -86,7 +86,7 @@ Create or update `manifest.json` in that directory after each workflow task. The
 }
 ```
 
-Use `type: "document"` for Markdown requirements and analysis, `type: "decision"` for decision/change records, and `type: "prototype"` for HTML pages. Set `fidelity` to `low` or `high` for prototypes. Keep IDs stable across revisions and add a new path or versioned file rather than silently overwriting a reviewed deliverable. Only include files that exist and are safe to preview.
+Use `type: "document"` for Markdown requirements and analysis, `type: "decision"` for decision/change records, and `type: "prototype"` for HTML pages. Pages default to `fidelity: "high"` (working, usable pages); only use `low` when the user explicitly asks for a wireframe. Keep IDs stable across revisions and add a new path or versioned file rather than silently overwriting a reviewed deliverable. Only include files that exist and are safe to preview.
 
 Folio syncs prototypes automatically: whenever the app loads the project's workflow page and the manifest's `updatedAt` differs from the last successful sync, listed HTML prototypes are imported or updated as pages on the project's canvas. You do NOT need to call any sync endpoint — writing an accurate manifest (with a fresh `updatedAt` on every change) is all that is required. Requirements and decision documents remain in the artifact preview list. The legacy `POST <serverUrl>/api/product-workflow/agent-project` `sync-prototypes` action still exists for manual re-sync but is no longer part of the normal workflow.
 
