@@ -6,6 +6,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import ModalDialog from '@/components/base/ModalDialog.vue'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { openLink } from '@/utils/host'
 import { useWorkspaceStore } from '@/stores/workspace'
 
 const props = defineProps<{ open: boolean; pageId: string }>()
@@ -57,9 +58,7 @@ async function save() {
 
 function preview() {
   if (!page.value) return
-  const src = `/view/${page.value.id}`
-  const win = window.open(src, '_blank')
-  if (!win) location.href = src
+  openLink(`/view/${page.value.id}`)
 }
 
 

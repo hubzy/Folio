@@ -7,6 +7,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { openLink } from '@/utils/host'
 
 interface Revision {
   n: number
@@ -241,9 +242,7 @@ function onViewRev(n: number) {
 
 function preview(rev?: number) {
   if (!page.value) return
-  const src = previewSrc(rev)
-  const win = window.open(src, '_blank')
-  if (!win) location.href = src
+  openLink(previewSrc(rev))
 }
 
 async function download(rev?: number) {
@@ -267,7 +266,7 @@ async function download(rev?: number) {
     }
     return
   }
-  window.open(`/raw/${page.value.id}?rev=${rev ?? page.value.currentRev}`, '_blank')
+  openLink(`/raw/${page.value.id}?rev=${rev ?? page.value.currentRev}`)
 }
 
 

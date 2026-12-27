@@ -21,7 +21,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { PORT, HOST, REGISTRY_DIR, UI_DIR, DEV_MODE } from './server/config.mjs';
 import { send, sendJson, fail, serveStatic, parseCookies } from './server/http.mjs';
-import { init } from './server/bootstrap.mjs';
+import { init, syncAgentBindingPort } from './server/bootstrap.mjs';
 import { serveShare } from './server/share.mjs';
 import { serveView, serveRaw } from './server/static.mjs';
 import { handleApi } from './server/api.mjs';
@@ -145,6 +145,9 @@ async function main() {
     process.exit(1);
   }
   await init();
+  // 绑定文件的 serverUrl 无条件对齐本次端口：Folio.app 每次启动随机端口，
+  // 未重新登录时 Agent 不应拿着旧端口调接口。
+  syncAgentBindingPort();
   server.listen(PORT, HOST, () => {
     console.log('');
     console.log('  团队 HTML 资源管理器');

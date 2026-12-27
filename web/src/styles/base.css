@@ -36,7 +36,7 @@ button { cursor: pointer; }
 ::-webkit-scrollbar-thumb { background: #d6dbe3; border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 
-.app { position: relative; display: flex; height: 100vh; overflow: hidden; }
+.app { position: relative; display: flex; height: 100%; overflow: hidden; }
 /* 左栏分隔条放在 #app 上，避免被 sidebar 的纵向滚动容器裁掉 */
 /* 命中区 10px 便于拖拽，视觉细线 2px 由 ::after 绘制 */
 .side-resizer {

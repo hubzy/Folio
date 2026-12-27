@@ -183,7 +183,7 @@ setTimeout(() => { void checkUpdate() }, 8000)
 function downloadUpdate() {
   const info = updateInfo.value
   if (!info) return
-  // 有当前平台附件就直接下载，否则打开发布页
+  // 有当前平台附件就直接下载，否则打开发布页（外部链接交给系统浏览器）
   window.open(info.assetUrl || info.url, '_blank')
 }
 onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))

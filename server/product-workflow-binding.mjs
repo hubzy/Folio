@@ -5,14 +5,11 @@ import crypto from 'node:crypto';
 import { APP_DIR } from './config.mjs';
 import { PORT } from './config.mjs';
 
-const CONFIG_DIR = path.join(os.homedir(), '.product-workbench');
+const CONFIG_DIR = process.env.PRODUCT_WORKFLOW_CONFIG_DIR
+  ? path.resolve(process.env.PRODUCT_WORKFLOW_CONFIG_DIR)
+  : path.join(os.homedir(), '.product-workbench');
 export const BINDING_FILE = path.join(CONFIG_DIR, 'product-workflow.json');
-export function productWorkflowAgentConfig() {
-  const config = loadConfig();
-  return { activeTeamId: config.activeTeamId, agentToken: config.agentToken, serverUrl: config.serverUrl };
-}
-
-function loadConfig() {
+export function loadConfig() {
   try {
     const raw = JSON.parse(fs.readFileSync(BINDING_FILE, 'utf8'));
     return {
@@ -24,6 +21,55 @@ function loadConfig() {
     };
   } catch {
     return { schemaVersion: 1, activeTeamId: '', agentToken: '', serverUrl: '', teams: [] };
+  }
+}
+
+export function loadBinding() {
+  return loadConfig();
+}
+
+export function productWorkflowAgentConfig() {
+  const config = loadConfig();
+  return { activeTeamId: config.activeTeamId, agentToken: config.agentToken, serverUrl: config.serverUrl };
+}
+
+/**
+ * 把绑定文件里的 serverUrl 对齐到本次监听端口，并同步活动团队的目录信息。
+ * 只改写 serverUrl 与 activeTeam（agentToken 保持不变），无需变化时不落盘。
+ * 绑定文件不存在（从未登录过）时跳过——登录流程会用正确端口生成。
+ */
+export function refreshBindingServerUrl(team) {
+  try {
+    const config = loadConfig();
+    if (!config.agentToken && !config.activeTeamId) return false;
+    const expected = `http://127.0.0.1:${PORT}`;
+    const entry = team ? {
+      teamId: String(team.id),
+      teamName: String(team.name || ''),
+      dataDir: path.resolve(team.dir),
+      artifactRoot: path.join(path.resolve(team.dir), 'product-workflow'),
+      updatedAt: new Date().toISOString()
+    } : null;
+    let next = { ...config, serverUrl: expected };
+    if (entry) {
+      const teams = config.teams.filter(item => item.teamId !== entry.teamId);
+      teams.push(entry);
+      next = { ...next, activeTeamId: entry.teamId, activeTeam: entry, teams };
+    }
+    const unchanged = next.serverUrl === config.serverUrl
+      && next.activeTeamId === config.activeTeamId
+      && (!entry || JSON.stringify(next.activeTeam) === JSON.stringify(config.activeTeam));
+    if (unchanged) return false;
+    const temp = `${BINDING_FILE}.${process.pid}.tmp`;
+    fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+    fs.renameSync(temp, BINDING_FILE);
+    try { fs.chmodSync(CONFIG_DIR, 0o700); } catch { /* ACL 平台可能不支持 */ }
+    try { fs.chmodSync(BINDING_FILE, 0o600); } catch { /* ACL 平台可能不支持 */ }
+    return true;
+  } catch (err) {
+    console.warn(`[product-workflow] 无法刷新 Agent 绑定配置：${err.message}`);
+    return false;
   }
 }
 

@@ -117,7 +117,38 @@ export async function handleProductWorkflowAgentApi(req, res) {
       await saveDb();
       return sendJson(res, 200, { ok: true, project, imported });
     }
-    if (!name || name.length > 160) return fail(res, 400, '项目名称需为 1 至 160 个字符');
+    // 孤儿产物兜底：Agent 已经把产物和 manifest 写到 artifactRoot 但没建项目时
+    // （skill 流程被跳过的常见事故），扫描 product-workflow/ 下的 manifest.json
+    // 自动补建项目，让工作台能读到产物，而不是静默丢失。
+    if (!name) {
+      const orphan = [];
+      const wfRoot = path.join(team.dir, 'product-workflow');
+      let entries = [];
+      try { entries = await fsp.readdir(wfRoot, { withFileTypes: true }); } catch { /* 目录不存在 */ }
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        if (db.projects.some(item => item.slug === entry.name)) continue;
+        let manifest;
+        try { manifest = JSON.parse(await fsp.readFile(path.join(wfRoot, entry.name, 'manifest.json'), 'utf8')); }
+        catch { continue; }
+        if (!manifest || typeof manifest !== 'object' || !Array.isArray(manifest.artifacts)) continue;
+        const projectName = String(manifest.projectName || entry.name).trim().slice(0, 160) || entry.name;
+        const project = {
+          id: uid('prj_'), name: projectName, slug: entry.name, revision: 1, status: 'active',
+          visibility: 'team', color: '#185fa5', categoryId: null, starred: 0,
+          sort: db.projects.length, createdBy: 'agent', createdAt: nowIso(), updatedAt: nowIso()
+        };
+        db.projects.push(project);
+        db.groups.push({ id: uid('grp_'), projectId: project.id, name: '默认分组', parentId: null, isDefault: 1, sort: 0 });
+        orphan.push({ slug: entry.name, name: projectName, id: project.id });
+      }
+      if (orphan.length) {
+        await saveDb();
+        return sendJson(res, 200, { ok: true, created: true, adopted: orphan });
+      }
+      return fail(res, 400, '项目名称需为 1 至 160 个字符');
+    }
+    if (name.length > 160) return fail(res, 400, '项目名称需为 1 至 160 个字符');
     const projectSlug = slugify(name);
     const existing = db.projects.find(project => project.slug === projectSlug);
     if (existing) return sendJson(res, 200, { ok: true, created: false, project: existing });

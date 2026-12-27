@@ -9,6 +9,7 @@ import PageDrawer from '@/components/workspace/PageDrawer.vue'
 import AppIcon from '@/components/base/AppIcon.vue'
 import ImportPageDialog from '@/components/workspace/ImportPageDialog.vue'
 import PageActionsDialog from '@/components/workspace/PageActionsDialog.vue'
+import { openLink } from '@/utils/host'
 import GroupSettingsDialog from '@/components/workspace/GroupSettingsDialog.vue'
 import ProjectSettingsDialog from '@/components/projects/ProjectSettingsDialog.vue'
 import NewGroupDialog from '@/components/projects/NewGroupDialog.vue'
@@ -265,9 +266,7 @@ function openPageShare(id: string) {
 function previewPage(id: string) {
   const page = canvasPages.value.find(item => item.id === id)
   if (!page) return
-  const url = `/view/${id}?rev=${page.currentRev}`
-  const win = window.open(url, '_blank')
-  if (!win) location.href = url
+  openLink(`/view/${id}?rev=${page.currentRev}`)
 }
 
 function openGroupMenu(id: string) {

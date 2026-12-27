@@ -13,10 +13,11 @@ import { nowIso, uid, sha256 } from './util.mjs';
 import { loadAppSecret } from './session.mjs';
 import { prepareTeamDir } from './workspace.mjs';
 import {
-  loadRegistry, listTeams, adoptLegacyTeams, registerTeamDir, teamByDir, mountTeam
+  loadRegistry, listTeams, adoptLegacyTeams, registerTeamDir, teamByDir, mountTeam, getTeam
 } from './teams.mjs';
 import { getDb, newDb, saveDb } from './store.mjs';
 import { runWithTeam } from './context.mjs';
+import { loadBinding, refreshBindingServerUrl } from './product-workflow-binding.mjs';
 
 // ---------------------------------------------------------------- 启动初始化
 /** 旧版 --data 单团队：登记并挂载；空库时补初始管理员 */
@@ -55,6 +56,19 @@ export async function init() {
 
   const teams = listTeams();
   console.log(`[teams] 已登记 ${teams.length} 个团队${teams.length ? '：' + teams.map(t => t.name).join('、') : '（等待注册）'}`);
+}
+
+/**
+ * 绑定文件的 serverUrl 无条件对齐本次监听端口。
+ * Folio.app 每次启动随机分配端口，而 serverUrl 原本只在登录时刷新——
+ * 应用重启、用户未重新登录时，Agent 会拿着旧端口调接口，产物全部调空。
+ * 只改写 serverUrl（agentToken 与团队目录保持不变），无需变化时不落盘。
+ * 绑定文件尚未生成（从未登录过）时跳过，登录流程会带正确端口生成。
+ */
+export function syncAgentBindingPort() {
+  const team = getTeam(loadBinding()?.activeTeamId || '');
+  if (!team) return false;
+  return refreshBindingServerUrl(team);
 }
 
 /** 供测试/脚本直接创建空库时使用，保证默认字段齐全 */

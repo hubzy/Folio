@@ -4,6 +4,7 @@ import type { Group, PageItem, Project } from '@/api/types'
 import { stateLabel } from '@/components/admin/format'
 import AppIcon from '@/components/base/AppIcon.vue'
 import { useUiStore } from '@/stores/ui'
+import { openLink } from '@/utils/host'
 
 const props = defineProps<{
   project: Project
@@ -250,9 +251,7 @@ function menuPreview() {
   if (!menuPage.value) return
   const page = menuPage.value
   closeMenu()
-  const url = `/view/${page.id}?rev=${page.currentRev}`
-  const win = window.open(url, '_blank')
-  if (!win) location.href = url
+  openLink(`/view/${page.id}?rev=${page.currentRev}`)
 }
 
 function menuRename() {
