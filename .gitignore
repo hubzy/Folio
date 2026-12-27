@@ -20,3 +20,7 @@ build/
 ._*
 .DS_Store
 web/dist/
+
+# Electron 打包产物
+packaging/electron/release/
+packaging/electron/runtime/

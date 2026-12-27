@@ -4,7 +4,7 @@
 
 ## 安装与启动
 
-macOS 使用 DMG 拖入「应用程序」；Windows 使用安装程序。首次启动会运行本地服务并打开浏览器。安装包携带 Node.js，用户不需要另装 Node。安装目录只放应用文件，项目数据保存在用户选定的数据目录。
+macOS/Windows 桌面客户端基于 Electron（`packaging/electron/`），浏览器式多标签窗口。首次启动会自动运行本地服务并打开工作台；需要本机装有 Node.js 22.13+（服务端使用内置 `node:sqlite`）。安装目录只放应用文件，项目数据保存在用户选定的数据目录。
 
 安装与打包细节见 [packaging/README.md](packaging/README.md)。产品品牌见 [docs/BRAND.md](docs/BRAND.md)，Skill 与项目目录约定见 [docs/PRODUCT-WORKFLOW-INTEGRATION.md](docs/PRODUCT-WORKFLOW-INTEGRATION.md)。
 
@@ -31,6 +31,7 @@ npm start
 - `server.mjs`、`server/`：本地服务、项目 API、画布、页面预览、团队数据与 Skill 安装绑定。
 - `web/`：Vue 3 + TypeScript 客户端。
 - `skills/folio/`：随应用分发的 Agent Skill。
-- `packaging/`、`scripts/`：macOS 与 Windows 安装包脚本。
+- `packaging/electron/`：Electron 桌面客户端（多标签宿主 + 打包脚本，详见其 README）。
+- `scripts/`：清理与发布辅助脚本。
 - `docs/`：产品、品牌、存储和画布说明。
 - `data/`：本机开发数据；已忽略，不纳入应用发布。

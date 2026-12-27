@@ -14,7 +14,7 @@
 
 - `packaging/macos/`：原生 macOS 启动器。
 - `packaging/windows/`：Windows 后台启动脚本与 Inno Setup 配置。
-- `scripts/package-macos.sh`、`scripts/package-windows.ps1`：构建平台安装包。
+- `packaging/electron/`：Electron 桌面客户端与打包脚本（macOS/Windows）。
 - `assets/branding/`：Folio图标源文件和 macOS/Windows 图标。
 
 ## 用户数据

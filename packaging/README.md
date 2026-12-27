@@ -2,35 +2,28 @@
 
 Folio 基于现有 Node 服务。安装包会把 Node 运行时放进应用内部，用户不需要单独安装 Node。工作区、Agent Skill 和项目数据写入用户目录，不放进可替换的应用安装目录。
 
-## macOS
+## 桌面客户端（Electron）
 
-在 macOS 上运行：
+桌面客户端统一使用 Electron 实现，位于 `packaging/electron/`（浏览器式多标签窗口，自动拉起本机服务）。
+开发与打包说明见 [packaging/electron/README.md](electron/README.md)。旧的 Swift/AppKit（WKWebView）方案已移除。
+
+### macOS
 
 ```sh
-npm run build
-scripts/package-macos.sh
+cd packaging/electron
+npm install
+npm run pack:mac
 ```
 
-产物为 `build/release/Folio-macOS-<架构>.dmg`。把 Folio 拖到 Applications，再打开应用。它会启动本机服务，并在 App 内嵌窗口（WKWebView）里直接打开工作台，不跳转外部浏览器。退出 Folio 会停止该服务。用户数据位于 `~/.product-workbench/registry` 与注册时选择的工作区目录。
+产物在 `packaging/electron/release/`（arm64 + x64 dmg，ad-hoc 签名，适合内部试用）。
+向团队或公众分发时，应使用 Apple Developer ID 签名并完成公证。
+运行需要本机装有 Node 22.13+（客户端会自动探测并使用）。用户数据位于 `~/.product-workbench/registry` 与注册时选择的工作区目录。
 
-`NODE_BINARY` 可指定同架构的 Node 22.13+ 运行时；未指定时使用当前 PATH 中的 Node。安装包已包含该运行时。
+### Windows
 
-本地生成的 DMG 使用 ad-hoc 签名，适合内部试用。向团队或公众分发时，应使用 Apple Developer ID 签名并完成公证。
-
-## Windows
-
-在 Windows 10/11 x64 的构建机上运行：
-
-```powershell
-npm run build
-powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
-```
-
-脚本从 nodejs.org 下载 Node Windows 运行时，并用官方 `SHASUMS256.txt` 校验压缩包。它将运行时放入安装包，生成 staging 目录。安装 Inno Setup 6 后再运行该脚本会输出 `build/release/FolioSetup.exe`。注册工作区与项目资料不会放进程序目录；卸载时会停止服务但保留用户数据与 Agent Skill。
-
-**内嵌窗口（可选）**：构建机上装有 .NET 8 SDK 时，脚本会额外编译 `packaging/windows/FolioHost.cs`（WinForms + WebView2），把桌面宿主放进安装包。安装后快捷方式直接打开 App 内嵌窗口，不再跳浏览器；构建机没有 dotnet 时自动回退旧行为（启动服务 + 默认浏览器）。WebView2 Runtime 为 Win10/11 系统组件，宿主打不开时也会自动回退浏览器。
-
-该安装包面向 Windows x64。macOS 安装包按构建机与 `NODE_BINARY` 架构生成；要支持 Intel 与 Apple Silicon，需要分别构建对应架构。
+Windows 打包走 `packaging/electron/package.json` 里的 electron-builder NSIS 配置（x64），
+在 Windows 构建机上执行，详见 `packaging/electron/README.md` 的「Windows 打包」一节。
+`packaging/windows/` 下是旧 Inno Setup 脚本链，仅作参考，不再维护。
 
 ## 版本更新与发布（Gitee）
 
@@ -46,16 +39,16 @@ powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
 **发布流程**：
 
 ```sh
-# 1. 构建 + 打包（macOS 本机；Windows 包在 Windows 构建机上 npm run package:windows 后拷回 build/release）
-npm run build && npm run package:mac
+# 1. 构建 + 打包（macOS 本机出 dmg；Windows 包在 Windows 构建机上用 electron-builder 打后拷回 build/release）
+cd packaging/electron && npm install && npm run pack:mac && cd -
 
 # 2. 一条命令发布：改版本号 → 构建 → 打 tag → 调 Gitee API 建 Release 并上传附件
 GITEE_TOKEN=*** scripts/gitee-release.sh 2.1.0 yourname/folio
 ```
 
 **附件命名约定**（应用按此匹配当前平台的下载直链）：
-- macOS Apple Silicon：`Folio-macOS-arm64.dmg`
-- macOS Intel：`Folio-macOS-x64.dmg`
-- Windows：`FolioSetup.exe`
+- macOS Apple Silicon：`Folio-<版本>-arm64.dmg`
+- macOS Intel：`Folio-<版本>.dmg`（x64）
+- Windows：`Folio Setup <版本>.exe`
 
 Release 的 tag 必须是 `vX.Y.Z` 语义化版本（如 `v2.1.0`），应用会比较版本号决定是否提示。

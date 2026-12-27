@@ -9,7 +9,7 @@
     "dev:api": "node --watch server.mjs --port 5288 --dev",
     "build": "vite build --config web/vite.config.ts",
     "typecheck": "vue-tsc --noEmit -p web/tsconfig.json",
-    "package:mac": "zsh scripts/package-macos.sh",
+    "package:mac": "cd packaging/electron && npm run pack:mac",
     "package:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows.ps1",
     "test": "vitest run --config web/vite.config.ts",
     "start": "node server.mjs --port 5288",
