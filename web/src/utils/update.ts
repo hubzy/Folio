@@ -18,6 +18,8 @@ export interface UpdateInfo {
   newer?: boolean
   current?: string
   error?: string
+  /** 命中的更新通道：gitee / github */
+  via?: string[]
 }
 
 export const updateState = reactive({

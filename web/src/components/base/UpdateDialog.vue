@@ -13,6 +13,13 @@ import { updateState, checkUpdate, openDownload } from '@/utils/update'
 const info = computed(() => updateState.info)
 const newer = computed(() => Boolean(info.value?.newer))
 const current = computed(() => String(info.value?.current || '—'))
+/** 命中的更新通道（Gitee / GitHub 双通道） */
+const sourceLabel = computed(() => {
+  const via = info.value?.via
+  if (!via || !via.length) return ''
+  const names: Record<string, string> = { gitee: 'Gitee', github: 'GitHub' }
+  return via.map(v => names[v] || v).join(' · ')
+})
 
 function close() {
   updateState.open = false
@@ -47,6 +54,10 @@ function close() {
         <div class="upd-status ok">
           <AppIcon name="download" />
           <span>发现新版本 <b>v{{ info?.version }}</b></span>
+        </div>
+        <div v-if="sourceLabel" class="upd-row">
+          <span class="upd-k">更新通道</span>
+          <span class="upd-v">{{ sourceLabel }}</span>
         </div>
         <p v-if="info?.notes" class="upd-notes">{{ info.notes }}</p>
       </template>
