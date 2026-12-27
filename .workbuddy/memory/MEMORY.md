@@ -29,6 +29,26 @@
   - 刷新时机：`did-navigate-in-page` 对 `pushState` 与 `history.back()` 都会触发，
     在该事件后延后一拍再读 Navigation API 即可拿到准确状态。
 
+## 端口与进程约定
+
+- **桌面客户端默认端口 5289**，开发态浏览器用 5288 —— 两边可同时跑，互不抢端口。
+  旧版客户端也用 5288，开发服务一开客户端就会去复用它，客户端于是读到开发版前端与版本号。
+- 客户端端口选择顺序：端口上已是 Folio 服务 → 复用（多开客户端共用一份数据，避免双进程抢同一个
+  SQLite）；端口空闲 → 用它；被其他程序占用 → 从 5289 往后顺延找 8 个端口内的空闲位。
+  `FOLIO_PORT` 可强制指定（此时不回退）。
+- **关闭最后一个窗口即整体退出**（含自动拉起的本地服务），不留后台空壳进程占端口。
+  这是单窗口工作台工具的有意行为，不走 macOS「关窗但留在 Dock」的通用应用惯例。
+
+## 版本与更新
+
+- 版本号唯一来源是**仓库根 package.json**；打包时同步到 `packaging/electron/package.json`
+  与 `runtime/package.json`（不能写 0.0.0 占位，否则客户端永远认为有新版）。
+- `server/update.mjs` 的 `currentVersion()` 复用 `config.mjs` 的 `APP_VERSION`。
+- Gitee Release 的附件名必须含平台标识（更新检查按名字匹配）：
+  `Folio-macOS-arm64.dmg` / `Folio-macOS-x64.dmg` / `FolioSetup.exe`。
+  electron-builder 的原始名不含 `macos`，发版脚本负责改名。
+- 检查失败要返回结构化 error（仓库未公开 / 限流 / 网络不可达），前端如实展示，不静默。
+
 ## 其他约定
 
 - 桌面客户端里 `window.open()` **必然返回 null**（宿主用 `setWindowOpenHandler` 接管并 `{action:'deny'}`）。
