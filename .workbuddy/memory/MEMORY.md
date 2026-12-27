@@ -47,6 +47,10 @@
 - Gitee Release 的附件名必须含平台标识（更新检查按名字匹配）：
   `Folio-macOS-arm64.dmg` / `Folio-macOS-x64.dmg` / `FolioSetup.exe`。
   electron-builder 的原始名不含 `macos`，发版脚本负责改名。
+- **更新检查是双通道**：Gitee + GitHub 并行查，取版本更高的那个；各自都能降级到发布页 HTML。
+  环境变量：`FOLIO_GITEE_REPO` / `FOLIO_GITEE_TOKEN` / `FOLIO_GITHUB_REPO` / `FOLIO_GITHUB_TOKEN`。
+- 发版用 `npm run release -- <版本> [--target gitee|github|all]`（脚本 `scripts/release.sh`）。
+  GitHub 仓库需先有提交（空仓库无法建 tag）。
 - 检查失败要返回结构化 error（仓库未公开 / 限流 / 网络不可达），前端如实展示，不静默。
 
 ## 其他约定
