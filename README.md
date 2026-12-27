@@ -15,10 +15,24 @@ macOS/Windows 桌面客户端基于 Electron（`packaging/electron/`），浏览
 ```bash
 npm install
 npm run build
-npm start
+npm start                # 仅本地服务，浏览器打开 http://127.0.0.1:5288
+npm run start:desktop    # 桌面客户端（Electron 多标签窗口）
 ```
 
-默认打开 `http://127.0.0.1:5288`。前端开发时分别运行 `npm run dev:api` 与 `npm run dev`。
+前端开发时分别运行 `npm run dev:api` 与 `npm run dev`。
+
+### 常用脚本
+
+| 命令 | 说明 |
+|---|---|
+| `npm run dev` / `npm run dev:api` | 前端 / 服务端开发模式（带热重载） |
+| `npm run build` | 构建前端到 `web/dist` |
+| `npm run typecheck` | 前端类型检查（vue-tsc） |
+| `npm test` | 单元测试 + 权限安全测试 |
+| `npm run test:desktop` | 桌面客户端多标签验收（真实启动 Electron + CDP 驱动） |
+| `npm run test:all` | 类型检查 + 全部测试 |
+| `npm run pack:mac` / `npm run pack:win` | 打 macOS dmg / Windows 安装包 |
+| `npm run clean` | 清理旧构建产物（加 `--all` 连安装包一起清） |
 
 ## 项目数据
 

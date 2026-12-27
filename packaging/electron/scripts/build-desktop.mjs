@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 /**
- * 打 macOS 安装包（.app + .dmg）。
+ * 打桌面安装包（macOS dmg / Windows NSIS exe）。
+ *
+ *   node scripts/build-desktop.mjs --mac   # macOS：arm64 + x64 dmg
+ *   node scripts/build-desktop.mjs --win   # Windows：x64 NSIS exe
  *
  * 流程：
- *   1. 清理 ExFAT ._ 伴生文件与旧 dist（ENOTEMPTY 坑）
+ *   1. 清理 ExFAT ._ 伴生文件与旧前端产物（ENOTEMPTY 坑）
  *   2. 重新构建前端 web/dist
- *   3. 同步 server 运行时文件到打包暂存目录（server.mjs + server/ + assets + data 目录占位）
- *   4. electron-builder 出 dmg（identity:null 跳过签名）
- *   5. 构建后再次清理 ._ 文件
+ *   3. 同步 server 运行时文件到打包暂存目录（server.mjs + server/ + web/dist）
+ *   4. 复制 Folio 品牌图标
+ *   5. 调用本地 electron-builder 出包
+ *
+ * 平台无关的步骤 1~4 两端共用，因此 Windows 构建机直接跑同一个脚本即可，
+ * 不再需要「先跑一次 mac 版脚本只为组 runtime」这种绕路做法。
  */
 import { spawnSync } from 'node:child_process'
 import { rmSync, mkdirSync, cpSync, writeFileSync, existsSync } from 'node:fs'
@@ -18,24 +24,45 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ELECTRON_DIR = path.resolve(HERE, '..')
 const REPO_ROOT = path.resolve(ELECTRON_DIR, '..', '..')
 
+/** --win 走 NSIS，其余默认 macOS */
+const TARGET = process.argv.includes('--win') ? 'win' : 'mac'
+const IS_WIN = TARGET === 'win'
+
 function run(cmd, args, opts = {}) {
   console.log(`> ${cmd} ${args.join(' ')}`)
   const r = spawnSync(cmd, args, { cwd: REPO_ROOT, stdio: 'inherit', ...opts })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
 
+/** 清理 ExFAT 卷上的 ._ AppleDouble 伴生文件（仅 macOS 有 /usr/bin/find） */
 function cleanExfatMeta(target) {
-  // ExFAT 卷：._ AppleDouble 伴生文件会让 vite 构建 ENOTEMPTY、git 报坏引用
+  if (process.platform !== 'darwin') return
   spawnSync('/usr/bin/find', [target, '-name', '._*', '-delete'], { stdio: 'inherit' })
 }
 
+/** 前置检查：electron-builder 必须已装在 packaging/electron 下 */
+function preflight() {
+  const builderBin = path.join(
+    ELECTRON_DIR,
+    'node_modules',
+    '.bin',
+    IS_WIN ? 'electron-builder.cmd' : 'electron-builder'
+  )
+  if (!existsSync(builderBin)) {
+    console.error(`[build] 缺少 electron-builder：${builderBin}`)
+    console.error('[build] 请先执行：cd packaging/electron && npm install')
+    process.exit(1)
+  }
+  return builderBin
+}
+
 // 1. 清理
-console.log('[1/5] 清理 ExFAT 元数据与旧产物')
+console.log('[1/6] 清理 ExFAT 元数据与旧产物')
 cleanExfatMeta(path.join(REPO_ROOT, '.git'))
 rmSync(path.join(REPO_ROOT, 'web', 'dist'), { recursive: true, force: true })
 
 // 2. 构建前端
-console.log('[2/5] 构建前端 web/dist')
+console.log('[2/6] 构建前端 web/dist')
 run('npm', ['run', 'build'])
 if (!existsSync(path.join(REPO_ROOT, 'web', 'dist', 'index.html'))) {
   console.error('web/dist/index.html 不存在，构建失败')
@@ -44,7 +71,7 @@ if (!existsSync(path.join(REPO_ROOT, 'web', 'dist', 'index.html'))) {
 
 // 3. 组装 runtime/：server.mjs + server/ + web/dist，让打包态自包含
 //    （package.json 的 files/asarUnpack 都指向 runtime/）
-console.log('[3/5] 准备打包资源 runtime/（原地覆盖同步，避免整目录批量删除）')
+console.log('[3/6] 准备打包资源 runtime/（原地覆盖同步，避免整目录批量删除）')
 const runtime = path.join(ELECTRON_DIR, 'runtime')
 mkdirSync(runtime, { recursive: true })
 cpSync(path.join(REPO_ROOT, 'server.mjs'), path.join(runtime, 'server.mjs'))
@@ -58,8 +85,9 @@ if (existsSync(path.join(REPO_ROOT, 'assets', 'branding'))) {
 }
 cleanExfatMeta(runtime)
 
-// 图标：Folio 品牌图标（深青书页 + 琥珀点），electron-builder 自动转 macOS icns / Windows ico
-// 注意：不能用 assets/branding/icon-1024.png，那是旧 AssetHub 品牌图标
+// 4. 图标：Folio 品牌图标（深青书页 + 琥珀点），electron-builder 自动转 macOS icns / Windows ico
+//    注意：不能用 assets/branding/icon-1024.png，那是旧 AssetHub 品牌图标
+console.log('[4/6] 准备应用图标')
 const iconSrc = path.join(REPO_ROOT, 'assets', 'branding', 'folio-icon-1024.png')
 if (!existsSync(iconSrc)) {
   console.error(`找不到 Folio 图标源文件：${iconSrc}`)
@@ -67,14 +95,15 @@ if (!existsSync(iconSrc)) {
 }
 cpSync(iconSrc, path.join(ELECTRON_DIR, 'icon.png'))
 
-// 4. electron-builder
-console.log('[4/5] electron-builder 打包 dmg')
-// 不带 --config：electron-builder 会自动读 package.json 里的 "build" 段
-run('npx', ['electron-builder', '--mac'], { cwd: ELECTRON_DIR })
+// 5. 出包
+console.log(`[5/6] electron-builder 打包 ${IS_WIN ? 'Windows (NSIS)' : 'macOS (dmg)'}`)
+const builderBin = preflight()
+run(builderBin, [IS_WIN ? '--win' : '--mac'], { cwd: ELECTRON_DIR, shell: IS_WIN })
 
-// 5. 构建后清理
-console.log('[5/5] 清理构建产物中的 ._ 文件')
+// 6. 清理构建产物中的 ._ 文件
+console.log('[6/6] 清理构建产物中的 ._ 文件')
 cleanExfatMeta(path.join(ELECTRON_DIR, 'release'))
 cleanExfatMeta(path.join(ELECTRON_DIR, 'dist'))
 
-console.log('\n完成。安装包在 packaging/electron/release/')
+const outDir = path.join(ELECTRON_DIR, 'release')
+console.log(`\n完成。安装包在 ${outDir}/`)

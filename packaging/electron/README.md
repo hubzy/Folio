@@ -32,9 +32,9 @@
 - `chrome.html`：顶部标签栏 UI（自包含的 HTML + CSS + JS，无外部资源依赖）
 - `chrome-preload.js`：标签栏视图的宿主桥（转发命令 / 接收状态）
 - `preload.js`：业务页面视图的宿主桥（仅暴露本地服务「重试」与只读的标签信息）
-- `scripts/build-mac.mjs`：macOS 打包脚本
+- `scripts/build-desktop.mjs`：macOS / Windows 打包脚本（`--mac` / `--win`）
 - `scripts/tab-test.mjs`：多标签验收测试（CDP 驱动真实客户端）
-- `runtime/`：打包态的 server 运行时（由 build-mac.mjs 生成，不手改）
+- `runtime/`：打包态的 server 运行时（由 build-desktop.mjs 生成，不手改）
 - `release/`：electron-builder 输出目录
 
 ## 开发启动
@@ -45,6 +45,8 @@
 cd packaging/electron
 npm start            # 自动检测/拉起 server（5288），打开多标签窗口
 ```
+
+也可以从仓库根用 `npm run start:desktop`（等价于上面的 `npm start`）。
 
 也可手动分两步：仓库根 `node server.mjs --port 5288`，再 `npm start`（已有 server 时直接复用）。
 
@@ -102,6 +104,8 @@ cd packaging/electron
 npm run pack:mac     # 清理→构建前端→组装 runtime/→electron-builder 出 dmg
 ```
 
+也可以在仓库根直接 `npm run pack:mac`（等价，无需切目录）。
+
 产物在 `release/`（`identity: null`，ad-hoc 签名，适合内部分发；正式发布需 Developer ID 签名 + 公证）。
 脚本会清理 ExFAT 卷上的 `._` 伴生文件，避免构建 ENOTEMPTY。
 
@@ -112,10 +116,11 @@ npm run pack:mac     # 清理→构建前端→组装 runtime/→electron-builde
 ```powershell
 cd packaging\electron
 npm install
-npm run build        # 或手动：仓库根 rm -rf web/dist; npm run build
-node scripts/build-mac.mjs   # 复用其中的 runtime/ 组装步骤（或手动复制 server.mjs、server/、web/dist 到 runtime/）
-npx electron-builder --win
+npm run pack:win
 ```
+
+`pack:win` 与 `pack:mac` 共用同一套流程（重建前端 → 组装 runtime/ → 复制图标 → 调 electron-builder），
+只在最后一步切换 `--win` / `--mac`，不需要再单独跑一次 mac 版脚本只为组装 runtime。
 
 注意：打包态 server 依赖 Node ≥22.5 的 `node:sqlite`。Electron 自带 Node 无法解锁该模块，
 主进程会自动探测 PATH 里的合格 node；正式分发 Windows 包时应把合格的 node 运行时打进安装包并设 `FOLIO_NODE_BIN`。

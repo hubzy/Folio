@@ -9,11 +9,16 @@
     "dev:api": "node --watch server.mjs --port 5288 --dev",
     "build": "vite build --config web/vite.config.ts",
     "typecheck": "vue-tsc --noEmit -p web/tsconfig.json",
-    "package:mac": "cd packaging/electron && npm run pack:mac",
-    "package:windows": "cd packaging/electron && npm install && node scripts/build-mac.mjs && npx electron-builder --win",
-    "test": "vitest run --config web/vite.config.ts",
     "start": "node server.mjs --port 5288",
-    "test:security": "node --test test/security-authz.test.mjs"
+    "start:desktop": "npm --prefix packaging/electron run start",
+    "test": "npm run test:unit && npm run test:security",
+    "test:unit": "vitest run --config web/vite.config.ts",
+    "test:security": "node --test test/security-authz.test.mjs",
+    "test:desktop": "npm --prefix packaging/electron run test:tabs",
+    "test:all": "npm run typecheck && npm run test && npm run test:desktop",
+    "pack:mac": "npm --prefix packaging/electron run pack:mac",
+    "pack:win": "npm --prefix packaging/electron run pack:win",
+    "clean": "node scripts/clean.mjs"
   },
   "dependencies": {
     "dompurify": "^3.5.0",

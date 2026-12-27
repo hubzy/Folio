@@ -15,6 +15,8 @@ npm install
 npm run pack:mac
 ```
 
+也可以直接在仓库根执行 `npm run pack:mac`（等价，无需切目录）。
+
 产物在 `packaging/electron/release/`（arm64 + x64 dmg，ad-hoc 签名，适合内部试用）。
 向团队或公众分发时，应使用 Apple Developer ID 签名并完成公证。
 运行需要本机装有 Node 22.13+（客户端会自动探测并使用）。用户数据位于 `~/.product-workbench/registry` 与注册时选择的工作区目录。
@@ -22,7 +24,8 @@ npm run pack:mac
 ### Windows
 
 Windows 打包走 `packaging/electron/package.json` 里的 electron-builder NSIS 配置（x64），
-在 Windows 构建机上执行，详见 `packaging/electron/README.md` 的「Windows 打包」一节。
+在 Windows 构建机上执行 `npm run pack:win`（仓库根或 `packaging/electron` 均可），
+详见 `packaging/electron/README.md` 的「Windows 打包」一节。
 
 ## 版本更新与发布（Gitee）
 

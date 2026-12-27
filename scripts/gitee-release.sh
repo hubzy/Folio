@@ -33,7 +33,7 @@ echo "==> 2/5 构建前端"
 npm run build
 
 echo "==> 3/5 打包 macOS DMG"
-npm run package:mac
+npm run pack:mac
 
 echo "==> 4/5 整理附件名到 $OUT"
 mkdir -p "$OUT"
@@ -42,7 +42,7 @@ rm -f "$OUT"/*.dmg "$OUT"/*.exe
 # 这里改名成应用更新检查认得的 Folio-macOS-arm64.dmg / Folio-macOS-x64.dmg
 [[ -f "$BUILD_OUT/Folio-$VERSION-arm64.dmg" ]] && cp "$BUILD_OUT/Folio-$VERSION-arm64.dmg" "$OUT/Folio-macOS-arm64.dmg"
 [[ -f "$BUILD_OUT/Folio-$VERSION.dmg" ]] && cp "$BUILD_OUT/Folio-$VERSION.dmg" "$OUT/Folio-macOS-x64.dmg"
-# Windows 包（需在 Windows 构建机上执行 npm run package:windows），把 exe 拷进来即可
+# Windows 包（需在 Windows 构建机上执行 npm run pack:win），把 exe 拷进来即可
 for f in "$BUILD_OUT"/*.exe; do
   [[ -f "$f" ]] && cp "$f" "$OUT/$(basename "$f")"
 done
