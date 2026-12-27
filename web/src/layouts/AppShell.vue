@@ -10,7 +10,7 @@ import ModalDialog from '@/components/base/ModalDialog.vue'
 import ProjectSettingsDialog from '@/components/projects/ProjectSettingsDialog.vue'
 import CategoryDialog from '@/components/projects/CategoryDialog.vue'
 import NewGroupDialog from '@/components/projects/NewGroupDialog.vue'
-import { api } from '@/api/client'
+import { updateState, checkUpdate, openDownload, openUpdateDialog, fetchAppVersion } from '@/utils/update'
 
 const route = useRoute()
 const router = useRouter()
@@ -150,42 +150,26 @@ function onGlobalKeydown(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 
 // ---------------------------------------------------------------- 版本更新检查
-interface UpdateInfo {
-  tag: string
-  version: string
-  url: string
-  assetUrl: string
-  notes: string
-  newer: boolean
-  current: string
-}
-const updateInfo = ref<UpdateInfo | null>(null)
+// 统一走 @/utils/update：横幅、对话框、客户端菜单共用同一份状态
 const updateDismissed = ref(false)
-const updateVisible = computed(() => Boolean(updateInfo.value?.newer) && !updateDismissed.value)
+const updateVisible = computed(() => Boolean(updateState.info?.newer) && !updateDismissed.value)
+const appVersion = ref('')
 
-async function checkUpdate() {
-  try {
-    const res = await api.get<{ ok: true; update: UpdateInfo | null }>('/api/update/check')
-    // 服务端未配置 Gitee 仓库时 update 为 null，静默跳过
-    if (res.update?.newer) updateInfo.value = res.update
-  } catch {
-    /* 更新检查失败不打扰用户 */
+// 打开「账号信息」时顺手读一次当前版本（轻量接口，不触发 Gitee 访问）
+watch(
+  () => ui.userMenuOpen,
+  open => {
+    if (open) void fetchAppVersion().then(v => { appVersion.value = v })
   }
-}
+)
 
 function dismissUpdate() {
   updateDismissed.value = true
 }
 
 // 进入应用后延迟查一次，避开首屏资源竞争；之后每次挂载再查（服务端有 6h 缓存）
-setTimeout(() => { void checkUpdate() }, 8000)
+setTimeout(() => { void checkUpdate(false) }, 8000)
 
-function downloadUpdate() {
-  const info = updateInfo.value
-  if (!info) return
-  // 有当前平台附件就直接下载，否则打开发布页（外部链接交给系统浏览器）
-  window.open(info.assetUrl || info.url, '_blank')
-}
 onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 </script>
 
@@ -292,9 +276,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
       <div v-if="updateVisible" class="update-banner">
         <AppIcon name="download" />
         <span class="ub-text">
-          发现新版本 <b>v{{ updateInfo!.version }}</b>（当前 v{{ updateInfo!.current }}）
+          发现新版本 <b>v{{ updateState.info?.version }}</b>（当前 v{{ updateState.info?.current }}）
         </span>
-        <button class="btn sm primary" type="button" @click="downloadUpdate">下载更新</button>
+        <button class="btn sm primary" type="button" @click="openDownload">下载更新</button>
         <button class="ub-close" type="button" title="忽略此版本" @click="dismissUpdate">×</button>
       </div>
       <main class="content">
@@ -323,6 +307,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
       <div class="kv-line"><span>角色权限</span><span>{{ roleDesc }}</span></div>
       <div class="kv-line"><span>当前模式</span><span>{{ MODE_LABEL[ui.mode] }}</span></div>
       <div class="kv-line"><span>工作区</span><span>{{ workspace.workspaceName }}</span></div>
+      <div class="kv-line">
+        <span>应用版本</span>
+        <span>
+          v{{ appVersion || '—' }}
+          <button class="btn sm" type="button" @click="openUpdateDialog">检查更新</button>
+        </span>
+      </div>
       <template #footer>
         <button class="btn" type="button" @click="ui.toggleUserMenu(false)">关闭</button>
         <button class="btn danger" type="button" @click="logout"><AppIcon name="logout" /><span>退出登录</span></button>

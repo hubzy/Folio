@@ -2,13 +2,14 @@
  * Gitee Release 更新检查。
  *
  * 发布约定：在 Gitee 仓库发 Release，tag 形如 v2.1.0；
- * 附件命名需包含平台标识（Folio-macOS-arm64.dmg / FolioSetup.exe / Folio-win-x64.exe），
+ * 附件命名需包含平台标识（Folio-macOS-arm64.dmg / Folio-macOS-x64.dmg / FolioSetup.exe），
  * 应用按当前平台匹配对应附件给出下载直链。
  *
  * 无需 token：走 Gitee 公开 API（仓库设为公开时）。私有仓库可配 FOLIO_GITEE_TOKEN。
+ *
+ * 检查失败不静默：返回结构化 error 原因，界面据此提示「为什么没查到更新」。
  */
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { APP_VERSION } from './config.mjs';
 
 const DEFAULT_REPO = process['env'].FOLIO_GITEE_REPO || 'hubzyy/folio';
 const TOKEN = process.env['FOLIO_GITEE_TOKEN'] || '';
@@ -16,14 +17,9 @@ const CHECK_INTERVAL_MS = 6 * 3600_000; // 6 小时查一次，结果缓存
 
 let cache = { at: 0, data: null };
 
-/** 读 package.json 版本号（应用包内 app/package.json 与源码同构） */
+/** 应用版本号：以 config.mjs 的 APP_VERSION 为唯一来源（打包态读 runtime/package.json） */
 export async function currentVersion() {
-  try {
-    const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-    return String(pkg.version || '0.0.0');
-  } catch {
-    return '0.0.0';
-  }
+  return APP_VERSION;
 }
 
 /** 语义化版本比较：a > b 返回 1，a < b 返回 -1，相等 0 */
@@ -61,23 +57,30 @@ function pickAsset(release, key) {
 }
 
 /**
- * 查询 Gitee 最新 Release；返回 { tag, version, url, assetUrl, notes }。
- * 仓库未配置 / 网络失败时返回 null，调用方静默处理。
+ * 查询 Gitee 最新 Release；返回 { tag, version, url, assetUrl, notes, newer, current }。
+ * 失败时返回带 error 原因的结构（不静默），界面据此给出可读提示。
  */
 export async function checkForUpdate(force = false) {
-  if (!DEFAULT_REPO) return null;
+  if (!DEFAULT_REPO) return { error: '未配置更新源仓库（FOLIO_GITEE_REPO）' };
   const now = Date.now();
   if (!force && cache.data && now - cache.at < CHECK_INTERVAL_MS) return cache.data;
   const url = `https://gitee.com/api/v5/repos/${DEFAULT_REPO}/releases/latest`;
+  const mine = await currentVersion();
   try {
     const headers = { 'User-Agent': 'folio-workbench' };
     if (TOKEN) headers.Authorization = `token ${TOKEN}`;
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return cache.data;
+    if (!res.ok) {
+      const reason = res.status === 403
+        ? 'Gitee 返回 403：仓库未公开（需配置 FOLIO_GITEE_TOKEN）或触发了访问限流'
+        : res.status === 404
+          ? 'Gitee 返回 404：仓库或 Release 不存在'
+          : `Gitee 返回 ${res.status}`;
+      return { ...(cache.data || {}), current: mine, error: reason };
+    }
     const release = await res.json();
     const tag = String(release.tag_name || '');
     const version = tag.replace(/^v/, '');
-    const mine = await currentVersion();
     const data = {
       tag,
       version,
@@ -85,11 +88,14 @@ export async function checkForUpdate(force = false) {
       assetUrl: pickAsset(release, platformAssetKey()),
       notes: String(release.body || '').slice(0, 2000),
       newer: version ? compareSemver(version, mine) > 0 : false,
-      current: mine
+      current: mine,
+      error: ''
     };
     cache = { at: now, data };
     return data;
-  } catch {
-    return cache.data; // 网络失败回落到旧缓存
+  } catch (err) {
+    // 网络不可达（断网 / Gitee 限流 / DNS 失败）：给出原因并回落到旧缓存
+    const reason = `无法访问 Gitee：${String(err?.message || err || '网络异常')}`;
+    return { ...(cache.data || {}), current: mine, error: reason };
   }
 }

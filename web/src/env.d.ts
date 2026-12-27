@@ -14,6 +14,8 @@ interface FolioHostBridge {
   retryServer?(): void
   /** 只读：当前页面所属标签的 id 与激活状态 */
   tabInfo?(): Promise<{ id: number; active: boolean; title: string; url: string } | null>
+  /** 主进程菜单「检查更新」→ 页面弹窗 */
+  onShowUpdate?(callback: () => void): void
 }
 
 interface Window {

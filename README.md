@@ -16,7 +16,7 @@ macOS/Windows 桌面客户端基于 Electron（`packaging/electron/`），浏览
 npm install
 npm run build
 npm start                # 仅本地服务，浏览器打开 http://127.0.0.1:5288
-npm run start:desktop    # 桌面客户端（Electron 多标签窗口）
+npm run start:desktop    # 桌面客户端（Electron 多标签窗口，服务跑在 5289）
 ```
 
 前端开发时分别运行 `npm run dev:api` 与 `npm run dev`。

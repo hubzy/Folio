@@ -6,6 +6,8 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import AppShell from '@/layouts/AppShell.vue'
 import ToastHost from '@/components/base/ToastHost.vue'
 import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
+import UpdateDialog from '@/components/base/UpdateDialog.vue'
+import { bindDesktopUpdateTrigger } from '@/utils/update'
 
 const route = useRoute()
 const bare = computed(() => route.meta.bare === true)
@@ -33,6 +35,8 @@ onMounted(() => {
   // 必须显式 passive:false，否则浏览器会把 wheel 当作被动监听而忽略 preventDefault
   window.addEventListener('wheel', onGlobalWheel, { passive: false })
   window.addEventListener('keydown', onGlobalKeydown, true)
+  // 桌面客户端菜单「检查更新」→ 当前页面弹窗（浏览器端无此桥，自动跳过）
+  bindDesktopUpdateTrigger()
 })
 
 onBeforeUnmount(() => {
@@ -48,4 +52,5 @@ onBeforeUnmount(() => {
   </AppShell>
   <ToastHost />
   <ConfirmDialog />
+  <UpdateDialog />
 </template>

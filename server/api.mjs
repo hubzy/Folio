@@ -74,6 +74,10 @@ export async function handleApi(req, res, url) {
 
   // ---------- 状态
   // ---------- 版本更新检查（Gitee Release）
+  if (pathname === '/api/version' && method === 'GET') {
+    return sendJson(res, 200, { ok: true, version: await currentVersion() });
+  }
+
   if (pathname === '/api/update/check' && method === 'GET') {
     const info = await checkForUpdate(Boolean(url.searchParams.get('force')));
     return sendJson(res, 200, { ok: true, current: await currentVersion(), update: info });

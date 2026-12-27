@@ -20,7 +20,8 @@ OUT="$ROOT/build/release"
 
 cd "$ROOT"
 
-echo "==> 1/5 更新 package.json 版本号到 $VERSION"
+echo "==> 1/5 更新版本号到 $VERSION"
+# 根 package.json 是版本唯一来源；packaging/electron 的版本会在打包时自动同步
 node -e "
 const fs = require('fs');
 const p = '$ROOT/package.json';
@@ -38,15 +39,29 @@ npm run pack:mac
 echo "==> 4/5 整理附件名到 $OUT"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.dmg "$OUT"/*.exe
-# electron-builder 产出 Folio-<ver>-arm64.dmg / Folio-<ver>.dmg，
+# 按 glob 匹配产物，不依赖具体版本号：
+# electron-builder 产出 <product>-<ver>-arm64.dmg 与 <product>-<ver>.dmg，
 # 这里改名成应用更新检查认得的 Folio-macOS-arm64.dmg / Folio-macOS-x64.dmg
-[[ -f "$BUILD_OUT/Folio-$VERSION-arm64.dmg" ]] && cp "$BUILD_OUT/Folio-$VERSION-arm64.dmg" "$OUT/Folio-macOS-arm64.dmg"
-[[ -f "$BUILD_OUT/Folio-$VERSION.dmg" ]] && cp "$BUILD_OUT/Folio-$VERSION.dmg" "$OUT/Folio-macOS-x64.dmg"
+found=0
+for f in "$BUILD_OUT"/*-arm64.dmg; do
+  [[ -f "$f" ]] || continue
+  cp "$f" "$OUT/Folio-macOS-arm64.dmg"; found=1
+done
+for f in "$BUILD_OUT"/*.dmg; do
+  [[ -f "$f" ]] || continue
+  [[ "$f" == *-arm64.dmg ]] && continue
+  cp "$f" "$OUT/Folio-macOS-x64.dmg"; found=1
+done
 # Windows 包（需在 Windows 构建机上执行 npm run pack:win），把 exe 拷进来即可
 for f in "$BUILD_OUT"/*.exe; do
   [[ -f "$f" ]] && cp "$f" "$OUT/$(basename "$f")"
 done
-ls -1 "$OUT" 2>/dev/null || true
+if [[ "$found" != "1" ]]; then
+  print -u2 "在 $BUILD_OUT/ 没找到 dmg 产物，无法整理附件。请先执行 npm run pack:mac"
+  exit 1
+fi
+echo "附件清单："
+ls -1 "$OUT"
 
 echo "==> 5/5 发布到 Gitee"
 if [[ -z "${GITEE_TOKEN:-}" ]]; then

@@ -1,7 +1,7 @@
 # Folio 桌面客户端（Electron）
 
 浏览器式多标签桌面客户端：Electron 主进程管理多个 `WebContentsView` 标签页，
-自动拉起本机 folio server（`server.mjs`，127.0.0.1:5288）。
+自动拉起本机 folio server（`server.mjs`，127.0.0.1:5289）。
 
 ## 顶部标签栏架构
 
@@ -26,6 +26,16 @@
   每次状态变化还要向所有标签 `executeJavaScript` 推一遍。
 - **不侵入业务页面**。前端 `web/` 无需任何改动，标签栏与页面彻底解耦。
 
+## 端口与进程
+
+- **客户端默认用 5289**，开发态浏览器用 5288 —— 两边可以同时跑，互不抢端口。
+  （旧版本客户端也用 5288，开发服务一开客户端就会去复用它，客户端于是读到开发版前端与版本号。）
+- 端口选择顺序：端口上已是 Folio 服务 → 直接复用（多开客户端共用一份数据，避免双进程抢同一个库）；
+  端口空闲 → 用它；被其他程序占用 → 从 5289 往后顺延找 8 个端口内的空闲位。
+  用 `FOLIO_PORT` 可强制指定。
+- **关闭最后一个窗口即整体退出**（含自动拉起的本地服务），不留后台空壳进程占端口。
+  这是单窗口工作台工具的有意行为，不走 macOS「关窗但留在 Dock」的通用应用惯例。
+
 ## 目录
 
 - `main.js`：主进程（窗口/标签管理、server 生命周期、菜单与快捷键）
@@ -43,12 +53,12 @@
 
 ```bash
 cd packaging/electron
-npm start            # 自动检测/拉起 server（5288），打开多标签窗口
+npm start            # 自动检测/起 server（5289），打开多标签窗口
 ```
 
 也可以从仓库根用 `npm run start:desktop`（等价于上面的 `npm start`）。
 
-也可手动分两步：仓库根 `node server.mjs --port 5288`，再 `npm start`（已有 server 时直接复用）。
+也可手动分两步：仓库根 `node server.mjs --port 5289`，再 `npm start`（已有 server 时直接复用）。
 
 改了前端（`web/`）后需重新构建：仓库根 `rm -rf web/dist && npm run build`，
 Electron 里 ⌘R 刷新即可看到新界面。
@@ -59,7 +69,7 @@ Electron 里 ⌘R 刷新即可看到新界面。
 |---|---|
 | `FOLIO_DEVTOOLS=1` | 每个标签加载完自动开 DevTools（默认关闭） |
 | `FOLIO_DEBUG_PORT=9223` | 开远程调试口，供 CDP 自动化验证 |
-| `FOLIO_PORT` | server 端口（默认 5288） |
+| `FOLIO_PORT` | server 端口（默认 **5289**；与开发态浏览器的 5288 隔离，避免互相抢端口） |
 | `FOLIO_NODE_BIN` | 指定带 node:sqlite 的 Node 可执行文件 |
 
 ## 快捷键

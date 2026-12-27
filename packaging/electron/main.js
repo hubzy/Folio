@@ -40,8 +40,17 @@ function resolveRepoRoot() {
 }
 
 const DEV_REPO_ROOT = resolveRepoRoot()
-const PORT = Number(process.env.FOLIO_PORT || 5288)
-const APP_URL = `http://127.0.0.1:${PORT}`
+/**
+ * 客户端专用端口：与开发态浏览器（默认 5288）隔离。
+ * 开发测试与打包客户端同时跑时不再互相抢端口、也不会让客户端误复用开发服务
+ * （复用会让客户端读到开发版前端与服务端版本）。
+ */
+const DEFAULT_PORT = 5289
+/** 端口被其他程序占用时向后顺延的范围 */
+const PORT_SPAN = 8
+let PORT = Number(process.env.FOLIO_PORT || DEFAULT_PORT)
+/** 当前服务地址（端口可能因回退而变化，这里用函数而不是常量） */
+const appUrl = () => `http://127.0.0.1:${PORT}`
 const UA_SUFFIX = 'FolioHost/2.0'
 
 /** 诊断追踪：仅 FOLIO_TRACE_TABS=1 时输出，正常启动零开销 */
@@ -83,9 +92,9 @@ let childServer = null
 let serverReady = false
 let lastServerError = ''
 
-function probeServer(timeoutMs = 800) {
+function probeServer(timeoutMs = 800, port = PORT) {
   return new Promise((resolve) => {
-    const req = http.get(`http://127.0.0.1:${PORT}/api/health`, { timeout: timeoutMs }, (res) => {
+    const req = http.get(`http://127.0.0.1:${port}/api/health`, { timeout: timeoutMs }, (res) => {
       let body = ''
       res.on('data', (c) => { body += c })
       res.on('end', () => {
@@ -100,25 +109,57 @@ function probeServer(timeoutMs = 800) {
   })
 }
 
-function portOccupied() {
+function portOccupied(port = PORT) {
   return new Promise((resolve) => {
-    const probe = net.connect({ host: '127.0.0.1', port: PORT })
+    const probe = net.connect({ host: '127.0.0.1', port })
     probe.once('connect', () => { probe.destroy(); resolve(true) })
     probe.once('error', () => resolve(false))
   })
 }
 
+/** 从 from 开始向后找一个空闲端口 */
+async function findFreePort(from) {
+  for (let p = from; p < from + PORT_SPAN; p++) {
+    if (!(await portOccupied(p))) return p
+  }
+  return 0
+}
+
+/**
+ * 选定本次运行要用的服务端口：
+ *   1. 端口上已经是 folio 服务 → 直接复用（多开客户端共用一份数据，避免双进程抢同一个库）
+ *   2. 端口空闲 → 用它
+ *   3. 端口被其他程序占用 → 向后顺延找一个空闲端口
+ */
+async function resolvePort() {
+  if (await probeServer(400)) {
+    console.log(`[folio] 复用已在 ${PORT} 运行的 Folio 服务`)
+    return { port: PORT, reuse: true }
+  }
+  if (await portOccupied()) {
+    const next = await findFreePort(PORT + 1)
+    if (!next) {
+      lastServerError = `端口 ${PORT} ~ ${PORT + PORT_SPAN - 1} 均被占用，无法启动 Folio 本地服务。`
+      console.error(`[folio] ${lastServerError}`)
+      return { port: 0, reuse: false }
+    }
+    console.log(`[folio] 端口 ${PORT} 被其他程序占用，改用 ${next}`)
+    return { port: next, reuse: false }
+  }
+  return { port: PORT, reuse: false }
+}
+
 async function ensureServer() {
-  if (await probeServer()) {
+  const picked = await resolvePort()
+  if (!picked.port) {
+    serverReady = false
+    return false
+  }
+  PORT = picked.port
+  if (picked.reuse) {
     serverReady = true
     lastServerError = ''
     return true
-  }
-  if (await portOccupied()) {
-    lastServerError = `端口 ${PORT} 已被其他程序占用，无法启动 Folio 本地服务。`
-    console.warn(`[folio] ${lastServerError}`)
-    serverReady = false
-    return false
   }
   const root = serverRuntimeDir()
   const serverEntry = path.join(root, 'server.mjs')
@@ -441,6 +482,19 @@ function reloadActive() {
   t.view.webContents.reload()
 }
 
+/**
+ * 菜单「检查更新」：通知当前页面弹出「检查更新」对话框。
+ * 检查与展示都在前端完成（@/utils/update），主进程只负责把动作送过去。
+ */
+function triggerUpdateCheck() {
+  const t = activeTab()
+  if (!t || t.view.webContents.isDestroyed()) return
+  trace('checkUpdate', { id: t.id })
+  try {
+    t.view.webContents.send('folio:show-update')
+  } catch { /* 页面尚未就绪 */ }
+}
+
 // ---------------------------------------------------------------- 标签生命周期
 function createTab(url, { activate = true } = {}) {
   trace('createTab', { url, tabs: tabs.length })
@@ -584,7 +638,7 @@ function closeTab(id) {
 
   if (tabs.length === 0) {
     // 关掉最后一个标签 = 新开一个，避免空窗口
-    createTab(APP_URL, { activate: true })
+    createTab(appUrl(), { activate: true })
     return
   }
   if (activeTabId === id) {
@@ -607,7 +661,7 @@ function closeTab(id) {
 /** ⌘⇧T：重开最近关闭的标签（回到关闭前所在的功能页，而非固定首页） */
 function reopenClosedTab() {
   const url = closedUrls.pop()
-  createTab(url && isFolioUrl(url) ? url : APP_URL, { activate: true })
+  createTab(url && isFolioUrl(url) ? url : appUrl(), { activate: true })
 }
 
 // ---------------------------------------------------------------- 窗口操作
@@ -632,7 +686,15 @@ function refreshAppMenu() {
   const template = [
     {
       label: app.name,
-      submenu: [{ role: 'quit', accelerator: 'Cmd+Q' }]
+      submenu: [
+        {
+          label: '检查更新…',
+          accelerator: 'Cmd+U',
+          click: () => triggerUpdateCheck()
+        },
+        { type: 'separator' },
+        { role: 'quit', accelerator: 'Cmd+Q' }
+      ]
     },
     {
       label: '标签',
@@ -640,7 +702,7 @@ function refreshAppMenu() {
         {
           label: '新建标签页',
           accelerator: 'Cmd+T',
-          click: () => createTab(APP_URL, { activate: true })
+          click: () => createTab(appUrl(), { activate: true })
         },
         {
           label: '关闭标签页',
@@ -748,7 +810,7 @@ ipcMain.on('folio:chrome-command', (event, payload) => {
   const cmd = payload && payload.cmd
   const arg = payload && payload.arg
   switch (cmd) {
-    case 'newTab': createTab(APP_URL, { activate: true }); break
+    case 'newTab': createTab(appUrl(), { activate: true }); break
     case 'activateTab': activateTab(Number(arg)); break
     case 'closeTab': closeTab(Number(arg)); break
     case 'goBack': goBack(); break
@@ -765,7 +827,7 @@ ipcMain.on('folio:retry-server', (event) => {
   ensureServer().then((ok) => {
     const wc = event.sender
     if (!wc || wc.isDestroyed()) return
-    wc.loadURL(ok ? APP_URL : errorPageUrl(lastServerError))
+    wc.loadURL(ok ? appUrl() : errorPageUrl(lastServerError))
   })
 })
 
@@ -852,7 +914,7 @@ async function createMainWindow() {
   chromeView = createChromeView()
   layoutViews()
 
-  createTab(serverReady ? APP_URL : errorPageUrl(lastServerError), { activate: true })
+  createTab(serverReady ? appUrl() : errorPageUrl(lastServerError), { activate: true })
 }
 
 // ---------------------------------------------------------------- 生命周期
@@ -876,7 +938,10 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  // Folio 是单窗口工作台工具：最后一个窗口关闭就整体退出。
+  // 不像 macOS 通用应用那样留在后台——残留进程会占着端口、下次启动行为也变得诡异
+  // （而且用户从 Dock 再点图标会多出一个空壳进程）。
+  app.quit()
 })
 
 app.on('before-quit', () => {

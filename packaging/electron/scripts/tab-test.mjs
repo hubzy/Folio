@@ -27,7 +27,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ELECTRON_DIR = path.resolve(HERE, '..')
 const REPO_ROOT = path.resolve(ELECTRON_DIR, '..', '..')
 const SHOTS = path.join(ELECTRON_DIR, '.screenshots')
-const PORT = Number(process.env.FOLIO_PORT || 5288)
+const PORT = Number(process.env.FOLIO_PORT || 5289)
 const STEP_TIMEOUT = 10000
 /** 顶部标签栏高度（px），与 main.js 的 TABBAR_HEIGHT 保持一致 */
 const TABBAR_HEIGHT = 40
@@ -138,7 +138,7 @@ async function main() {
   const extraFlags = process.env.FOLIO_ELECTRON_FLAGS ? process.env.FOLIO_ELECTRON_FLAGS.split(/\s+/).filter(Boolean) : []
   const appArgs = [...extraFlags, ...(process.env.FOLIO_ELECTRON_BIN ? [] : ['.'])]
   const DEBUG_PORT = Number(process.env.FOLIO_DEBUG_PORT || await freePort())
-  const childEnv = { ...process.env, ELECTRON_ENABLE_LOGGING: '1', FOLIO_DEBUG_PORT: String(DEBUG_PORT) }
+  const childEnv = { ...process.env, ELECTRON_ENABLE_LOGGING: '1', FOLIO_DEBUG_PORT: String(DEBUG_PORT), FOLIO_PORT: String(PORT) }
   delete childEnv.ELECTRON_RUN_AS_NODE
   // 清掉残留 server：否则客户端会复用旧服务（可能来自打包 runtime，前端产物是旧的）
   if (killServerOnPort(PORT)) await delay(800)
@@ -539,6 +539,44 @@ async function main() {
     if (!canvasChecked) {
       skip('双击画布页面卡片', '工作区里没有带页面卡片的画布（freeLayout 元素为空）')
     }
+
+    // ================= 十、检查更新入口 =================
+    // 客户端必须有一个明确的「检查更新」入口；检查失败也要给出原因，不能静默
+    const hasBridge = await pageEval(`typeof window.folioHost?.onShowUpdate === 'function'`)
+    check('客户端注入「检查更新」桥（菜单 ⌘U 可触发）', hasBridge === true)
+
+    // 回到首页：画布等 bare 路由没有全局外壳，账号信息入口不在
+    await pageEval(`location.href = '/'`)
+    await delay(2500)
+    await pageEval(`(() => {
+      const row = document.querySelector('.user-row')
+      if (row) row.click()
+    })()`)
+    await delay(900)
+    const versionLine = await pageEval(`(() => {
+      const lines = [...document.querySelectorAll('.kv-line')]
+      const hit = lines.find(el => el.textContent.includes('应用版本'))
+      return hit ? hit.textContent.replace(/\\s+/g, ' ').trim() : ''
+    })()`)
+    check('账号信息里展示应用版本', /v\d+\.\d+\.\d+/.test(versionLine), `实际 "${versionLine}"`)
+
+    await pageEval(`(() => {
+      const lines = [...document.querySelectorAll('.kv-line')]
+      const hit = lines.find(el => el.textContent.includes('应用版本'))
+      const btn = hit ? hit.querySelector('button') : null
+      if (btn) btn.click()
+    })()`)
+    await delay(2500)
+    const updateDialog = await pageEval(`(() => {
+      // 标题精确匹配「检查更新」：账号信息弹窗里也有同名按钮，不能误判
+      const modal = [...document.querySelectorAll('.modal')]
+        .find(el => (el.querySelector('.modal-head h3')?.textContent || '').trim() === '检查更新')
+      if (!modal) return null
+      return modal.textContent.replace(/\\s+/g, ' ').trim().slice(0, 240)
+    })()`)
+    check('「检查更新」能打开对话框并给出结果', Boolean(updateDialog),
+      updateDialog ? updateDialog : '对话框未打开')
+    await shot('08-update-check.png')
 
     console.log(failures === 0
       ? `\n全部通过 ✅${skipped ? `（${skipped} 项跳过）` : ''}`

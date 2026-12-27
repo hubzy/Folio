@@ -16,7 +16,7 @@
  * 不再需要「先跑一次 mac 版脚本只为组 runtime」这种绕路做法。
  */
 import { spawnSync } from 'node:child_process'
-import { rmSync, mkdirSync, cpSync, writeFileSync, existsSync } from 'node:fs'
+import { rmSync, mkdirSync, cpSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -27,6 +27,26 @@ const REPO_ROOT = path.resolve(ELECTRON_DIR, '..', '..')
 /** --win 走 NSIS，其余默认 macOS */
 const TARGET = process.argv.includes('--win') ? 'win' : 'mac'
 const IS_WIN = TARGET === 'win'
+
+/**
+ * 版本号以仓库根 package.json 为唯一来源。
+ * 根版本决定：electron-builder 的产物名（install-<ver>.dmg）与打包态服务端自报的版本，
+ * 两者必须一致，否则「客户端认为有新版」与「实际安装包文件名」会对不上。
+ */
+function syncVersion() {
+  const rootPkgPath = path.join(REPO_ROOT, 'package.json')
+  const electronPkgPath = path.join(ELECTRON_DIR, 'package.json')
+  const rootPkg = JSON.parse(readFileSync(rootPkgPath, 'utf8'))
+  const version = String(rootPkg.version || '0.0.0')
+
+  const electronPkg = JSON.parse(readFileSync(electronPkgPath, 'utf8'))
+  if (electronPkg.version !== version) {
+    electronPkg.version = version
+    writeFileSync(electronPkgPath, JSON.stringify(electronPkg, null, 2) + '\n')
+    console.log(`  · packaging/electron 版本同步为 ${version}`)
+  }
+  return version
+}
 
 function run(cmd, args, opts = {}) {
   console.log(`> ${cmd} ${args.join(' ')}`)
@@ -61,6 +81,10 @@ console.log('[1/6] 清理 ExFAT 元数据与旧产物')
 cleanExfatMeta(path.join(REPO_ROOT, '.git'))
 rmSync(path.join(REPO_ROOT, 'web', 'dist'), { recursive: true, force: true })
 
+// 版本同步：根 package.json 为唯一来源
+const APP_VERSION = syncVersion()
+console.log(`  · 应用版本 ${APP_VERSION}`)
+
 // 2. 构建前端
 console.log('[2/6] 构建前端 web/dist')
 run('npm', ['run', 'build'])
@@ -77,8 +101,12 @@ mkdirSync(runtime, { recursive: true })
 cpSync(path.join(REPO_ROOT, 'server.mjs'), path.join(runtime, 'server.mjs'))
 cpSync(path.join(REPO_ROOT, 'server'), path.join(runtime, 'server'), { recursive: true })
 cpSync(path.join(REPO_ROOT, 'web', 'dist'), path.join(runtime, 'web', 'dist'), { recursive: true })
-// server/config.mjs 从 APP_DIR/package.json 读版本号：补一份最小占位
-writeFileSync(path.join(runtime, 'package.json'), JSON.stringify({ name: 'folio-server-runtime', version: '0.0.0' }, null, 2) + '\n')
+// runtime/package.json：server/config.mjs 从这里读 APP_VERSION（更新检查要比对版本号）
+// 必须写真实版本号，不能用 0.0.0 占位，否则客户端会一直认为「有新版」
+writeFileSync(
+  path.join(runtime, 'package.json'),
+  JSON.stringify({ name: 'folio-server-runtime', version: APP_VERSION }, null, 2) + '\n'
+)
 // 图标资源：branding 目录在 server 侧被引用时兜底
 if (existsSync(path.join(REPO_ROOT, 'assets', 'branding'))) {
   cpSync(path.join(REPO_ROOT, 'assets', 'branding'), path.join(runtime, 'assets', 'branding'), { recursive: true })

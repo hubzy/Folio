@@ -14,6 +14,20 @@ contextBridge.exposeInMainWorld('folioHost', {
     ipcRenderer.send('folio:retry-server')
   },
   /**
+   * 主进程菜单「检查更新」→ 当前页面弹窗。
+   * 只做转发，具体检查与展示都在前端 @/utils/update 里。
+   */
+  onShowUpdate(callback) {
+    if (typeof callback !== 'function') return
+    ipcRenderer.on('folio:show-update', () => {
+      try {
+        callback()
+      } catch (err) {
+        console.error('[folio] 触发检查更新失败', err)
+      }
+    })
+  },
+  /**
    * 只读：当前页面所属标签的 id 与激活状态。
    * 供自动化验收脚本定位「当前激活标签」，不涉及任何页面行为。
    */

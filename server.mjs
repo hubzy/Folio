@@ -148,6 +148,18 @@ async function main() {
   // 绑定文件的 serverUrl 无条件对齐本次端口：Folio.app 每次启动随机端口，
   // 未重新登录时 Agent 不应拿着旧端口调接口。
   syncAgentBindingPort();
+  server.on('error', err => {
+    if (err && err.code === 'EADDRINUSE') {
+      console.error('');
+      console.error(`启动失败：端口 ${PORT} 已被占用。`);
+      console.error('  · 开发调试请用：npm run dev:api');
+      console.error('  · 桌面客户端默认用 5289（与开发态 5288 隔离），可用 FOLIO_PORT 指定其他端口');
+      console.error(`  · 或换一个端口启动：node server.mjs --port ${PORT + 1}`);
+      console.error('');
+      process.exit(1);
+    }
+    throw err;
+  });
   server.listen(PORT, HOST, () => {
     console.log('');
     console.log('  团队 HTML 资源管理器');
