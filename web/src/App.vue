@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import router, { syncDocumentTitle } from '@/router'
+import { useWorkspaceStore } from '@/stores/workspace'
 import AppShell from '@/layouts/AppShell.vue'
 import ToastHost from '@/components/base/ToastHost.vue'
 import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 
 const route = useRoute()
 const bare = computed(() => route.meta.bare === true)
+
+// 项目数据异步加载完成后补刷标题（项目页带上项目名，桌面端标签栏随之更新）
+const workspace = useWorkspaceStore()
+watch(() => workspace.data, () => syncDocumentTitle(route))
 
 /** 禁用浏览器页面缩放：Ctrl/⌘ + 滚轮、触控板捏合 */
 function onGlobalWheel(event: WheelEvent) {

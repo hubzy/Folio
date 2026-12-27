@@ -47,9 +47,8 @@ function platformAssetKey() {
 }
 
 function pickAsset(release, key) {
-  const assets = release.branch || [];
-  // Gitee API 的 attachments 字段名随版本略有差异，两种都试
-  const list = Array.isArray(release.attachments) ? release.attachments
+  // Gitee API 的附件字段名随版本略有差异（attachments / assets），两种都试
+  const list = Array.isArray(release.assets) ? release.assets
     : Array.isArray(release.attachments) ? release.attachments : [];
   const target = list.find(a => {
     const name = String(a.name || a.browser_download_url || '').toLowerCase();

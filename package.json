@@ -10,7 +10,7 @@
     "build": "vite build --config web/vite.config.ts",
     "typecheck": "vue-tsc --noEmit -p web/tsconfig.json",
     "package:mac": "cd packaging/electron && npm run pack:mac",
-    "package:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows.ps1",
+    "package:windows": "cd packaging/electron && npm install && node scripts/build-mac.mjs && npx electron-builder --win",
     "test": "vitest run --config web/vite.config.ts",
     "start": "node server.mjs --port 5288",
     "test:security": "node --test test/security-authz.test.mjs"

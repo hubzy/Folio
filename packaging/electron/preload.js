@@ -1,31 +1,23 @@
 /**
- * 预加载脚本：向每个标签页暴露宿主控制桥。
+ * 业务页面预加载脚本。
  *
- * - setFolioTitle：页面文档标题变化时同步到标签栏
- * - folioNavigate：页面内主动让宿主开新标签（备用通道）
+ * 标签栏已改为独立的 chrome 视图（不再注入页面），页面侧无需承担任何
+ * 标签栏职责。这里只保留服务端启动失败时的「重试」能力。
  */
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('folioHost', {
-  setFolioTitle(title) {
-    ipcRenderer.send('folio:title', typeof title === 'string' ? title.slice(0, 120) : '')
+  /** 宿主标记：前端据此区分「桌面客户端」与「浏览器」 */
+  isDesktop: true,
+  /** 本地服务未就绪时，错误页点击「重试启动」 */
+  retryServer() {
+    ipcRenderer.send('folio:retry-server')
   },
-  folioNavigate(url) {
-    if (typeof url === 'string' && url) ipcRenderer.send('folio:open-url', url)
-  },
-  newTab() {
-    ipcRenderer.send('folio:command', 'newTab')
-  },
-  activateTab(id) {
-    ipcRenderer.send('folio:command', { cmd: 'activateTab', id })
-  },
-  closeTab(id) {
-    ipcRenderer.send('folio:command', { cmd: 'closeTab', id })
-  },
-  goBack() {
-    ipcRenderer.send('folio:command', 'goBack')
-  },
-  goForward() {
-    ipcRenderer.send('folio:command', 'goForward')
+  /**
+   * 只读：当前页面所属标签的 id 与激活状态。
+   * 供自动化验收脚本定位「当前激活标签」，不涉及任何页面行为。
+   */
+  tabInfo() {
+    return ipcRenderer.invoke('folio:tab-info')
   }
 })

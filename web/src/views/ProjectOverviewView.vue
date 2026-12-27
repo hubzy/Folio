@@ -73,8 +73,8 @@ watch(() => route.query.page, page => {
     </section>
 
     <section class="stats">
-      <button type="button" @click="openWorkflow"><span>需求与资料</span><strong>{{ docCount }}</strong><small>查看需求文档与决策记录 <AppIcon name="chevron" /></small></button>
-      <button type="button" @click="openWorkflow"><span>原型产物</span><strong>{{ prototypeCount }}</strong><small>集中预览项目原型 <AppIcon name="chevron" /></small></button>
+      <button type="button" @click="openWorkflow()"><span>需求与资料</span><strong>{{ docCount }}</strong><small>查看需求文档与决策记录 <AppIcon name="chevron" /></small></button>
+      <button type="button" @click="openWorkflow()"><span>原型产物</span><strong>{{ prototypeCount }}</strong><small>集中预览项目原型 <AppIcon name="chevron" /></small></button>
       <button type="button" @click="openCanvas()"><span>画布页面</span><strong>{{ pages.length }}</strong><small>{{ project.pageCount }} 个项目页面 <AppIcon name="chevron" /></small></button>
       <div class="stat-static"><span>工作流阶段</span><strong>{{ workflow?.manifest?.currentPhase || (workflowLoading ? '读取中…' : '尚未开始') }}</strong><small>{{ workflow?.manifest?.updatedAt ? `更新于 ${updatedLabel(workflow.manifest.updatedAt)}` : '需求与原型流程' }}</small></div>
     </section>
@@ -82,7 +82,7 @@ watch(() => route.query.page, page => {
     <section class="overview-grid">
       <article class="panel quick-panel">
         <div class="panel-heading"><div><h2>项目工作区</h2><p>按工作目标进入对应区域，产物和页面都会保留在当前项目下。</p></div></div>
-        <button class="workspace-link" type="button" @click="openWorkflow">
+        <button class="workspace-link" type="button" @click="openWorkflow()">
           <span class="link-icon blue"><AppIcon name="file" /></span><span class="link-copy"><b>需求</b><small>查看需求拆解、决策记录和原型预览</small></span><AppIcon class="link-arrow" name="chevron" />
         </button>
         <button class="workspace-link" type="button" @click="openCanvas()">
@@ -104,7 +104,7 @@ watch(() => route.query.page, page => {
     </section>
 
     <section v-if="workflow?.manifest?.artifacts.length" class="panel artifacts-panel">
-      <div class="panel-heading"><div><h2>最近产物</h2><p>{{ workflow.manifest.summary || '需求工作流保存的文档和原型' }}</p></div><button class="text-link" type="button" @click="openWorkflow">查看全部 {{ artifactCount }} 项 <AppIcon name="chevron" /></button></div>
+      <div class="panel-heading"><div><h2>最近产物</h2><p>{{ workflow.manifest.summary || '需求工作流保存的文档和原型' }}</p></div><button class="text-link" type="button" @click="openWorkflow()">查看全部 {{ artifactCount }} 项 <AppIcon name="chevron" /></button></div>
       <div class="artifact-chips">
         <button v-for="item in workflow.manifest.artifacts.slice(0, 4)" :key="item.id || item.path" type="button" @click="openWorkflow(item.path)"><AppIcon :name="item.type === 'prototype' ? 'layout' : 'file'" /><span><b>{{ item.title }}</b><small>{{ item.type === 'prototype' ? '原型' : item.type === 'decision' ? '决策记录' : '需求文档' }}</small></span><AppIcon name="chevron" /></button>
       </div>

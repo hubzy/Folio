@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<title>Folio 标签栏</title>
+<style>
+  :root {
+    --bar-h: 40px;
+    --bar-bg: #eceff1;
+    --bar-border: #d8dee2;
+    --tab-bg: #dfe4e8;
+    --tab-bg-hover: #d3dae0;
+    --text: #17242b;
+    --text-dim: #5d6f76;
+    --active-bg: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bar-bg);
+    font: 12px/1.4 -apple-system, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text-dim);
+    user-select: none;
+    cursor: default;
+  }
+  .bar {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+    border-bottom: 1px solid var(--bar-border);
+    background: var(--bar-bg);
+  }
+  /* 交互元素一律 no-drag，只有 .drag 保留拖动区 */
+  .bar * { -webkit-app-region: no-drag; app-region: no-drag; }
+
+  /* ---------------- macOS 红绿灯 ---------------- */
+  .traffic {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+    padding: 0 12px 0 20px;
+    flex-shrink: 0;
+  }
+  .traffic button {
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    color: rgba(0, 0, 0, 0.55);
+    font: 10px/12px -apple-system, sans-serif;
+    text-align: center;
+    line-height: 12px;
+  }
+  .traffic .tl-close { background: #ff5f57; }
+  .traffic .tl-min { background: #febc2e; }
+  .traffic .tl-max { background: #28c840; }
+  .traffic .tl-close:hover { background: #ff4d43; }
+  .traffic .tl-min:hover { background: #f5a623; }
+  .traffic .tl-max:hover { background: #1fbe4b; }
+  /* 悬停时才显示符号，默认纯色圆点 */
+  .traffic button span { opacity: 0; }
+  .traffic:hover button span { opacity: 1; }
+  .traffic .tl-max.maxed { background: #28c840; }
+
+  /* ---------------- Windows / Linux 窗口按钮（靠右） ---------------- */
+  .winctl { display: none; height: 100%; flex-shrink: 0; }
+  .winctl button {
+    width: 42px;
+    height: 100%;
+    border: none;
+    background: transparent;
+    color: #4b5d65;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .winctl button:hover { background: rgba(0, 0, 0, 0.06); }
+  .winctl .wc-close:hover { background: #e81123; color: #fff; }
+  body[data-platform="win32"] .traffic,
+  body[data-platform="linux"] .traffic { display: none; }
+  body[data-platform="win32"] .winctl,
+  body[data-platform="linux"] .winctl { display: flex; }
+
+  /* ---------------- 前进 / 后退 / 刷新 ---------------- */
+  .nav {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 100%;
+    padding: 0 8px 0 4px;
+    flex-shrink: 0;
+  }
+  .nav button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-bottom: 5px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #4b5d65;
+    cursor: pointer;
+  }
+  .nav button:hover:not(:disabled) { background: #dbe1e6; color: var(--text); }
+  .nav button:active:not(:disabled) { background: #cfd7dd; }
+  .nav button:disabled { opacity: 0.35; cursor: default; }
+  .nav svg { width: 16px; height: 16px; }
+
+  /* ---------------- 标签列表 ---------------- */
+  .tabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 1px;
+    height: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    max-width: 220px;
+    min-width: 84px;
+    height: 30px;
+    margin: 0 1px;
+    padding: 0 6px 0 12px;
+    border-radius: 8px 8px 0 0;
+    background: var(--tab-bg);
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .tab:hover { background: var(--tab-bg-hover); }
+  .tab .t {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tab .x {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    border-radius: 5px;
+    color: #7e929a;
+    opacity: 0;
+  }
+  .tab:hover .x { opacity: 1; }
+  .tab.active .x { opacity: 1; }
+  .tab .x:hover { background: #cbd3d8; color: var(--text); }
+  .tab .x svg { width: 12px; height: 12px; }
+  .tab.active {
+    background: var(--active-bg);
+    color: var(--text);
+    /* 盖住标签栏底边框，与下方内容区连成一体 */
+    margin-bottom: -1px;
+    box-shadow: 0 -1px 2px rgba(23, 36, 43, 0.05);
+  }
+  .tab.active .x { color: #5d6f76; }
+  /* 固定首页标签：无关闭按钮 */
+  .tab.pinned { padding-right: 12px; }
+
+  /* ---------------- 新建标签 ---------------- */
+  .newtab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 24px;
+    margin: 0 6px 5px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .newtab:hover { background: #dbe1e6; color: var(--text); }
+  .newtab svg { width: 15px; height: 15px; }
+
+  /* ---------------- 窗口拖动区 ---------------- */
+  .drag { flex: 1 1 auto; min-width: 24px; height: 100%; -webkit-app-region: drag; app-region: drag; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="traffic">
+      <button class="tl-close" data-win="close" title="关闭窗口"><span>×</span></button>
+      <button class="tl-min" data-win="minimize" title="最小化"><span>−</span></button>
+      <button class="tl-max" data-win="maximize" title="最大化"><span>+</span></button>
+    </div>
+
+    <div class="nav">
+      <button id="btn-back" title="后退 (⌘[)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button id="btn-forward" title="前进 (⌘])" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <button id="btn-reload" title="刷新 (⌘R)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 11a8 8 0 1 0-2.34 6.06"/><path d="M20 4v7h-7"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="tabs" id="tabs"></div>
+
+    <button class="newtab" id="btn-newtab" title="新建标签 (⌘T)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <div class="drag"></div>
+
+    <div class="winctl">
+      <button class="wc-min" data-win="minimize" title="最小化">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+      <button class="wc-max" data-win="maximize" title="最大化">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg>
+      </button>
+      <button class="wc-close" data-win="close" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict'
+
+  var CLOSE_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+
+  var tabsEl = document.getElementById('tabs')
+  var backBtn = document.getElementById('btn-back')
+  var forwardBtn = document.getElementById('btn-forward')
+  var reloadBtn = document.getElementById('btn-reload')
+  var newTabBtn = document.getElementById('btn-newtab')
+  var maxBtn = document.querySelector('.traffic .tl-max')
+  var winMaxBtn = document.querySelector('.winctl .wc-max')
+
+  var nodes = new Map()   // tabId -> HTMLElement
+  var state = { tabs: [], activeId: null, canGoBack: false, canGoForward: false, platform: 'darwin', maximized: false }
+
+  function send(cmd, arg) {
+    try {
+      if (window.chromeHost && typeof window.chromeHost.command === 'function') {
+        window.chromeHost.command(cmd, arg)
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // ---------------------------------------------------------------- 标签节点
+  function buildTab(tab) {
+    var el = document.createElement('div')
+    el.className = 'tab'
+    el.dataset.tabId = String(tab.id)
+
+    var title = document.createElement('span')
+    title.className = 't'
+    el.appendChild(title)
+
+    var close = document.createElement('span')
+    close.className = 'x'
+    close.innerHTML = CLOSE_SVG
+    close.title = '关闭标签'
+    close.addEventListener('click', function (ev) {
+      ev.stopPropagation()
+      send('closeTab', Number(el.dataset.tabId))
+    })
+    el.appendChild(close)
+
+    el.addEventListener('click', function () {
+      send('activateTab', Number(el.dataset.tabId))
+    })
+    // 鼠标中键点标签：关闭该标签（浏览器习惯）
+    el.addEventListener('mousedown', function (ev) {
+      if (ev.button === 1) {
+        ev.preventDefault()
+        if (!el.classList.contains('pinned')) send('closeTab', Number(el.dataset.tabId))
+      }
+    }, true)
+    el.addEventListener('auxclick', function (ev) {
+      if (ev.button === 1) ev.preventDefault()
+    })
+    return el
+  }
+
+  function renderTabs(list) {
+    var seen = new Set()
+    for (var i = 0; i < list.length; i++) {
+      var tab = list[i]
+      var id = String(tab.id)
+      seen.add(id)
+      var el = nodes.get(id)
+      if (!el) {
+        el = buildTab(tab)
+        nodes.set(id, el)
+      }
+      el.classList.toggle('active', tab.id === state.activeId)
+      el.classList.toggle('pinned', Boolean(tab.pinned))
+      el.title = tab.url || tab.title || ''
+      var t = el.querySelector('.t')
+      t.textContent = tab.title || '新标签页'
+      // 固定首页标签不显示关闭按钮
+      var x = el.querySelector('.x')
+      if (tab.pinned) {
+        if (x) x.style.display = 'none'
+      } else if (x) {
+        x.style.display = ''
+      }
+      tabsEl.appendChild(el)
+    }
+    nodes.forEach(function (el, id) {
+      if (!seen.has(id)) {
+        el.remove()
+        nodes.delete(id)
+      }
+    })
+    scrollActiveIntoView()
+  }
+
+  // 让激活标签尽量可见：只滚动 tablist 本身，绝不使用 scrollIntoView
+  // （scrollIntoView 的 block:'nearest' 可能连带滚动页面正文）
+  function scrollActiveIntoView() {
+    var active = tabsEl.querySelector('.tab.active')
+    if (!active) return
+    var listRect = tabsEl.getBoundingClientRect()
+    var elRect = active.getBoundingClientRect()
+    var left = elRect.left - listRect.left + tabsEl.scrollLeft
+    var right = elRect.right - listRect.left + tabsEl.scrollLeft
+    if (left < tabsEl.scrollLeft) tabsEl.scrollLeft = Math.max(0, left)
+    else if (right > tabsEl.scrollLeft + tabsEl.clientWidth) tabsEl.scrollLeft = right - tabsEl.clientWidth
+  }
+
+  // 滚轮纵向滚动映射为标签横向滚动
+  tabsEl.addEventListener('wheel', function (ev) {
+    if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+      ev.preventDefault()
+      tabsEl.scrollLeft += ev.deltaY
+    }
+  }, { passive: false })
+
+  // ---------------------------------------------------------------- 状态渲染
+  function render(next) {
+    if (!next) return
+    state = next
+    if (next.platform) document.body.dataset.platform = next.platform
+    renderTabs(next.tabs || [])
+    backBtn.disabled = !next.canGoBack
+    forwardBtn.disabled = !next.canGoForward
+    if (maxBtn) maxBtn.classList.toggle('maxed', Boolean(next.maximized))
+    if (winMaxBtn) winMaxBtn.title = next.maximized ? '还原' : '最大化'
+  }
+
+  // ---------------------------------------------------------------- 交互绑定
+  backBtn.addEventListener('click', function () { send('goBack') })
+  forwardBtn.addEventListener('click', function () { send('goForward') })
+  reloadBtn.addEventListener('click', function () { send('reload') })
+  newTabBtn.addEventListener('click', function () { send('newTab') })
+
+  var winButtons = document.querySelectorAll('[data-win]')
+  for (var i = 0; i < winButtons.length; i++) {
+    winButtons[i].addEventListener('click', function (ev) {
+      send('windowAction', ev.currentTarget.getAttribute('data-win'))
+    })
+  }
+
+  // 接收主进程推送的状态
+  if (window.chromeHost && typeof window.chromeHost.onState === 'function') {
+    window.chromeHost.onState(render)
+  }
+
+  // 标签栏自身获得焦点后，任何交互都要把键盘焦点交还给页面视图，
+  // 否则用户点完标签就无法在页面里输入了（由主进程统一处理焦点交接）。
+  window.addEventListener('mousedown', function () { send('focusPage') })
+})()
+</script>
+</body>
+</html>

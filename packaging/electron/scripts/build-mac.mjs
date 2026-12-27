@@ -44,9 +44,8 @@ if (!existsSync(path.join(REPO_ROOT, 'web', 'dist', 'index.html'))) {
 
 // 3. 组装 runtime/：server.mjs + server/ + web/dist，让打包态自包含
 //    （package.json 的 files/asarUnpack 都指向 runtime/）
-console.log('[3/5] 准备打包资源 runtime/')
+console.log('[3/5] 准备打包资源 runtime/（原地覆盖同步，避免整目录批量删除）')
 const runtime = path.join(ELECTRON_DIR, 'runtime')
-rmSync(runtime, { recursive: true, force: true })
 mkdirSync(runtime, { recursive: true })
 cpSync(path.join(REPO_ROOT, 'server.mjs'), path.join(runtime, 'server.mjs'))
 cpSync(path.join(REPO_ROOT, 'server'), path.join(runtime, 'server'), { recursive: true })
@@ -59,8 +58,13 @@ if (existsSync(path.join(REPO_ROOT, 'assets', 'branding'))) {
 }
 cleanExfatMeta(runtime)
 
-// 图标：icon.png 供 electron-builder 转 icns
-const iconSrc = path.join(REPO_ROOT, 'assets', 'branding', 'icon-1024.png')
+// 图标：Folio 品牌图标（深青书页 + 琥珀点），electron-builder 自动转 macOS icns / Windows ico
+// 注意：不能用 assets/branding/icon-1024.png，那是旧 AssetHub 品牌图标
+const iconSrc = path.join(REPO_ROOT, 'assets', 'branding', 'folio-icon-1024.png')
+if (!existsSync(iconSrc)) {
+  console.error(`找不到 Folio 图标源文件：${iconSrc}`)
+  process.exit(1)
+}
 cpSync(iconSrc, path.join(ELECTRON_DIR, 'icon.png'))
 
 // 4. electron-builder

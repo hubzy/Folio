@@ -28,6 +28,7 @@ const menuVisible = computed(() =>
     <a
       class="pc-open"
       :href="href"
+      target="_blank"
       rel="noopener noreferrer"
       :title="`在新标签页打开「${project.name}」`"
       :aria-label="`在新标签页打开项目 ${project.name}`"

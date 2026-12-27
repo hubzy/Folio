@@ -22,7 +22,8 @@
     "files": [
       "main.js",
       "preload.js",
-      "tabbar.js",
+      "chrome.html",
+      "chrome-preload.js",
       "runtime/**/*",
       "!runtime/node_modules",
       "package.json"

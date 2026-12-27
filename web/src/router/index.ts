@@ -1,5 +1,6 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationGeneric, type RouteLocationNormalized } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
+import { useWorkspaceStore } from '@/stores/workspace'
 
 const PlaceholderView = () => import('@/views/PlaceholderView.vue')
 
@@ -61,7 +62,7 @@ const routes = [
   },
   {
     path: '/project/:id/requirements',
-    redirect: to => ({ name: 'project-workflow', params: to.params, query: to.query })
+    redirect: (to: RouteLocationGeneric) => ({ name: 'project-workflow', params: to.params, query: to.query })
   },
   {
     path: '/search', name: 'search', component: () => import('@/views/SearchView.vue'), meta: { title: '搜索' } },
@@ -104,5 +105,20 @@ router.beforeEach(async to => {
   if (to.meta.manage && !session.caps?.canManage) return { name: 'all' }
   return true
 })
+
+/** 把当前功能页同步到 document.title，桌面客户端顶部标签栏据此显示各标签当前所在功能 */
+export function syncDocumentTitle(to: RouteLocationNormalized): void {
+  const feature = String(to.meta.title || '')
+  const segments = [feature, 'Folio'].filter(Boolean)
+  if (typeof to.name === 'string' && to.name.startsWith('project') && typeof to.params.id === 'string') {
+    try {
+      const project = useWorkspaceStore().projectById(to.params.id)
+      if (project?.name) segments.splice(1, 0, project.name)
+    } catch { /* pinia 未就绪时只显示功能名 */ }
+  }
+  document.title = segments.join(' · ')
+}
+
+router.afterEach(to => syncDocumentTitle(to))
 
 export default router
