@@ -4,7 +4,6 @@ data/
 build/
 
 
-
 # 临时产物
 .screenshots/
 
@@ -13,6 +12,8 @@ build/
 
 # Alma 会话快照（本地状态，不入库）
 .alma-snapshots/
+.alma
+*.miora
 *.sqlite
 *.log
 

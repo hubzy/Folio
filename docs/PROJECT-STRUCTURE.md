@@ -12,10 +12,9 @@
 
 ## 安装包
 
-- `packaging/macos/`：原生 macOS 启动器。
-- `packaging/windows/`：Windows 后台启动脚本与 Inno Setup 配置。
 - `packaging/electron/`：Electron 桌面客户端与打包脚本（macOS/Windows）。
-- `assets/branding/`：Folio图标源文件和 macOS/Windows 图标。
+- `assets/branding/`：Folio 品牌图标（`folio.icns`/`folio.ico` 为源文件，
+  `folio-icon-1024.png` 为打包用大图，`folio-mark.svg` 为站内 favicon）。
 
 ## 用户数据
 

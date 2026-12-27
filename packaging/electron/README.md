@@ -1,14 +1,39 @@
 # Folio 桌面客户端（Electron）
 
 浏览器式多标签桌面客户端：Electron 主进程管理多个 `WebContentsView` 标签页，
-自动拉起本机 folio server（`server.mjs`，127.0.0.1:5288），页面内自绘原生风格标签栏。
+自动拉起本机 folio server（`server.mjs`，127.0.0.1:5288）。
+
+## 顶部标签栏架构
+
+标签栏是**独立的 WebContentsView（chrome 视图）**，不是注入到业务页面里的 DOM：
+
+```
+┌──────────────────────────────┐  ← chrome 视图   y ∈ [0, 40)
+│ ●●●  ← → ⟳  [标签1][标签2][+] │
+├──────────────────────────────┤
+│                              │  ← 页面视图      y ∈ [40, 窗口高)
+│         业务页面内容          │
+└──────────────────────────────┘
+```
+
+这样设计的原因：
+
+- **标签栏不会遮挡内容**。页面视口从 `TABBAR_HEIGHT` 开始，页面里
+  `position: fixed` 的元素（模态框遮罩、右侧抽屉、右键菜单）的视口起点
+  天然就在标签栏下方。旧方案把标签栏 `position: fixed` 叠在页面上、再用
+  `body { padding-top }` 顶开正文，结果所有 fixed 覆盖层都被标签栏盖住。
+- **只有一份标签栏 DOM**。旧方案每个标签页面各注入一份，N 个标签就有 N 份，
+  每次状态变化还要向所有标签 `executeJavaScript` 推一遍。
+- **不侵入业务页面**。前端 `web/` 无需任何改动，标签栏与页面彻底解耦。
 
 ## 目录
 
 - `main.js`：主进程（窗口/标签管理、server 生命周期、菜单与快捷键）
-- `preload.js`：每个标签页的宿主控制桥（`window.folioHost`）
-- `tabbar.js`：注入页面的自绘标签栏（主进程读取后以字符串注入，不依赖外部资源）
+- `chrome.html`：顶部标签栏 UI（自包含的 HTML + CSS + JS，无外部资源依赖）
+- `chrome-preload.js`：标签栏视图的宿主桥（转发命令 / 接收状态）
+- `preload.js`：业务页面视图的宿主桥（仅暴露本地服务「重试」与只读的标签信息）
 - `scripts/build-mac.mjs`：macOS 打包脚本
+- `scripts/tab-test.mjs`：多标签验收测试（CDP 驱动真实客户端）
 - `runtime/`：打包态的 server 运行时（由 build-mac.mjs 生成，不手改）
 - `release/`：electron-builder 输出目录
 
@@ -40,6 +65,36 @@ Electron 里 ⌘R 刷新即可看到新界面。
 ⌘T 新建标签 · ⌘W 关闭 · ⌘⇧T 重开已关标签 · ⌘1~⌘9 跳到第 N 个标签 · ⌘` 最后一个标签 ·
 Ctrl+Tab / Ctrl+⇧+Tab 循环切换 · ⌘[ ⌘] 后退/前进 · ⌘R 重载 · 鼠标中键点标签关闭该标签
 
+## 前进 / 后退 / 刷新
+
+标签栏左侧有后退、前进、刷新三个按钮，作用于**当前激活标签**。
+
+需要注意一个 Chromium 的坑：`webContents.navigationHistory.canGoBack()` 对 SPA
+（`history.pushState` 路由跳转）**恒为 false**，因此不能用它判断按钮可用性，
+`navigationHistory.goBack()` 也会直接空操作。实现上：
+
+- **可用状态**：用 `navigationHistory.getActiveIndex()` 与 `getAllEntries().length`
+  判断（`下标 > 0` 可后退、`下标 < 总数 - 1` 可前进），这两者对 SPA 导航是准确的。
+- **动作**：走页面自身的 session history，即在页面里执行 `history.back()` /
+  `history.forward()`；刷新用 `webContents.reload()`。
+- **刷新时机**：Chromium 的 `did-navigate-in-page` 对 `pushState` 与 `history.back()`
+  都会触发，据此重新读取导航状态并刷新按钮。
+
+## 验收测试
+
+```bash
+cd packaging/electron
+npm run test:tabs          # 真实启动客户端，用 CDP 驱动并截图到 .screenshots/
+
+# 直接验收打包产物（跑的是 release/…/Folio.app，不是开发态）
+FOLIO_ELECTRON_BIN='release/mac-arm64/Folio.app/Contents/MacOS/Folio' npm run test:tabs
+```
+
+覆盖：标签栏独立视图、视口几何（标签栏不遮挡内容）、fixed 覆盖层不被遮挡、
+多标签新建/切换/关闭、标题同步、前进/后退/刷新、window.open 开新标签。
+
+无头/沙箱环境可加：`FOLIO_ELECTRON_FLAGS='--no-sandbox --disable-gpu'`。
+
 ## macOS 打包
 
 ```bash
@@ -68,4 +123,6 @@ npx electron-builder --win
 ## 历史说明
 
 旧 Swift/AppKit（macOS WKWebView）与 WinForms/WebView2（FolioHost.cs）方案已移除，
-统一收敛到本 Electron 客户端。`packaging/windows/` 下仅剩旧 Inno Setup 脚本链，仅作参考，不再维护。
+统一收敛到本 Electron 客户端；对应的旧 Inno Setup 脚本链（`packaging/windows/`）与
+旧 Windows 打包脚本（`scripts/package-windows.ps1`）也一并删除，Windows 包统一走本目录的
+electron-builder NSIS 配置。

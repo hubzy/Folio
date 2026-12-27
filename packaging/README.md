@@ -23,7 +23,6 @@ npm run pack:mac
 
 Windows 打包走 `packaging/electron/package.json` 里的 electron-builder NSIS 配置（x64），
 在 Windows 构建机上执行，详见 `packaging/electron/README.md` 的「Windows 打包」一节。
-`packaging/windows/` 下是旧 Inno Setup 脚本链，仅作参考，不再维护。
 
 ## 版本更新与发布（Gitee）
 
