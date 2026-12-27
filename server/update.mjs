@@ -57,6 +57,55 @@ function pickAsset(release, key) {
 }
 
 /**
+ * 把 HTTP 状态翻译成可操作的提示。
+ * 403 有两种完全不同的原因：仓库未公开（需要 token），以及 IP 级访问限流
+ * （响应体是纯文本 "Rate Limit Exceeded"，不是 JSON）——必须区分开。
+ */
+function classifyHttpError(status, bodyText) {
+  const text = String(bodyText || '').toLowerCase();
+  if (status === 401) return 'Gitee 返回 401：访问令牌无效或已过期（检查 FOLIO_GITEE_TOKEN）';
+  if (status === 403) {
+    if (text.includes('rate limit')) {
+      return 'Gitee 返回 403：触发了访问限流（本机 IP 的匿名 API 请求过多；配置 FOLIO_GITEE_TOKEN 可大幅提高额度，过一会儿重试也行）';
+    }
+    return 'Gitee 返回 403：仓库未公开或无访问权限（确认仓库已设为公开，或配置 FOLIO_GITEE_TOKEN）';
+  }
+  if (status === 404) return 'Gitee 返回 404：仓库不存在，或该仓库还没有发布任何 Release';
+  if (status === 429) return 'Gitee 返回 429：请求过于频繁，请稍后再试';
+  return `Gitee 返回 ${status}${text ? '：' + text.slice(0, 120) : ''}`;
+}
+
+/**
+ * 兜底通道：API 被限流时，改抓发布页 HTML。
+ * Gitee 的发布页是普通网页（不受 API 的 WAF 限流影响），
+ * 从 releases/tag/ 链接里提取版本号，取语义化版本最高的一个（不依赖页面排序）。
+ */
+async function fetchLatestTagFromPage() {
+  const url = `https://gitee.com/${DEFAULT_REPO}/releases`;
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'folio-workbench' },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) return { ok: false, reason: `发布页返回 ${res.status}` };
+    const html = await res.text();
+    const tags = [...html.matchAll(/releases\/tag\/([^"'?#<>\s]+)/g)]
+      .map(m => { try { return decodeURIComponent(m[1]) } catch { return m[1] } });
+    if (!tags.length) return { ok: false, reason: '该仓库还没有发布任何 Release' };
+    let best = '';
+    for (const tag of tags) {
+      const v = tag.replace(/^v/i, '');
+      if (!/^\d+\.\d+\.\d+/.test(v)) continue;
+      if (!best || compareSemver(v, best.replace(/^v/i, '')) > 0) best = tag;
+    }
+    if (!best) return { ok: false, reason: '发布页里没有找到语义化版本号' };
+    return { ok: true, tag: best };
+  } catch (err) {
+    return { ok: false, reason: `发布页访问失败：${String(err?.message || err)}` };
+  }
+}
+
+/**
  * 查询 Gitee 最新 Release；返回 { tag, version, url, assetUrl, notes, newer, current }。
  * 失败时返回带 error 原因的结构（不静默），界面据此给出可读提示。
  */
@@ -71,12 +120,29 @@ export async function checkForUpdate(force = false) {
     if (TOKEN) headers.Authorization = `token ${TOKEN}`;
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
     if (!res.ok) {
-      const reason = res.status === 403
-        ? 'Gitee 返回 403：仓库未公开（需配置 FOLIO_GITEE_TOKEN）或触发了访问限流'
-        : res.status === 404
-          ? 'Gitee 返回 404：仓库或 Release 不存在'
-          : `Gitee 返回 ${res.status}`;
-      return { ...(cache.data || {}), current: mine, error: reason };
+      // 限流/无权限时读响应体来区分原因（限流返回的是纯文本，不是 JSON）
+      const bodyText = await res.text().catch(() => '');
+      const apiReason = classifyHttpError(res.status, bodyText);
+      // 兜底：改走发布页 HTML（不受 API 的 WAF 限流影响）
+      const page = await fetchLatestTagFromPage();
+      if (page.ok) {
+        const version = page.tag.replace(/^v/i, '');
+        const data = {
+          tag: page.tag,
+          version,
+          url: `https://gitee.com/${DEFAULT_REPO}/releases/tag/${encodeURIComponent(page.tag)}`,
+          // 走发布页拿不到附件直链，界面会退回到打开 Release 页面让用户手动下载
+          assetUrl: '',
+          notes: '',
+          newer: compareSemver(version, mine) > 0,
+          current: mine,
+          error: ''
+        };
+        cache = { at: now, data };
+        return data;
+      }
+      const parts = [apiReason, page.reason].filter(Boolean);
+      return { ...(cache.data || {}), current: mine, error: parts.join('；') };
     }
     const release = await res.json();
     const tag = String(release.tag_name || '');
